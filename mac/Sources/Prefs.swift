@@ -35,6 +35,12 @@ enum Prefs {
         set { d.set(newValue, forKey: "autoCard") }
     }
 
+    /// Dock-icoon alleen zolang er een venster open is (zoals BetterDisplay); anders enkel het icoontje in de menubalk.
+    static var dockOnlyWithWindow: Bool {
+        get { d.bool(forKey: "dockOnlyWithWindow") }
+        set { d.set(newValue, forKey: "dockOnlyWithWindow") }
+    }
+
     /// Bij elke kopie ook een .mhl-bestand in de map zetten (standaard uit: de controlegetallen staan in de catalogus).
     static var mhlAlways: Bool {
         get { d.bool(forKey: "mhlAlways") }

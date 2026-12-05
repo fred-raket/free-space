@@ -27,6 +27,7 @@ final class Offload {
     // MARK: berichten van de pagina
 
     func handle(_ msg: [String: Any]) {
+        if msg["cmd"] as? String == "finderDrop" { return finderDrop(msg) }
         guard let cmd = msg["cmd"] as? String, let diskName = msg["disk"] as? String,
               let items = msg["items"] as? [[String: Any]] else { return }
         guard let root = Offload.mount(diskName) else {
@@ -265,6 +266,65 @@ final class Offload {
     }
 
     struct Hashed { let rel: String; let size: Int64; let mtime: Date; let hash: String }
+
+    /// Uit Finder (of het bureaublad) slepen naar een map of schijf in Free Space.
+    /// Gewoon slepen = kopiëren, gecontroleerd. Met Cmd = verplaatsen: op dezelfde schijf meteen,
+    /// naar een andere schijf eerst kopiëren en controleren, daarna gaan de originelen naar de prullenbak.
+    /// Wat uit Finder losgelaten werd (de app vangt de drop op, de pagina zegt waar naartoe).
+    var pendingDrop: [URL] = []
+
+    private func finderDrop(_ msg: [String: Any]) {
+        var src = pendingDrop
+        pendingDrop = []
+        if src.isEmpty {
+            src = (NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        }
+        guard !src.isEmpty else { return alert("Niets ontvangen", "Sleep bestanden of mappen uit Finder en probeer opnieuw.") }
+        guard let dn = msg["disk"] as? String, let dstVol = Offload.mount(dn) else {
+            return alert("\(msg["disk"] as? String ?? "De schijf") is niet aangesloten", "Sluit de schijf aan en sleep opnieuw.")
+        }
+        let move = msg["move"] as? Bool ?? false
+        let dest = dstVol.appendingPathComponent(String((msg["path"] as? String ?? "/").drop(while: { $0 == "/" })), isDirectory: true)
+        let title = msg["name"] as? String ?? dest.lastPathComponent
+        let dp = dest.standardizedFileURL.path
+        let picked = src.filter { u in
+            let sp = u.standardizedFileURL.path
+            return !(dp == sp || dp.hasPrefix(sp + "/")) && u.deletingLastPathComponent().standardizedFileURL.path != dp
+        }
+        guard !picked.isEmpty else { return alert("Niets te doen", "Dat staat al in deze map, of je sleept een map in zichzelf.") }
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+        let dstRoot = (Offload.volumeRoot(dest) ?? home).standardizedFileURL.path
+        let rootOf = { (u: URL) in (Offload.volumeRoot(u) ?? home).standardizedFileURL.path }
+        appLog("Uit Finder gesleept naar \(dest.path): \(picked.count) items, \(move ? "verplaatsen" : "kopiëren")")
+        var copyThese = picked
+        if move {
+            // wat al op dezelfde schijf staat: meteen verplaatsen, zoals Finder
+            let same = picked.filter { rootOf($0) == dstRoot }
+            copyThese = picked.filter { rootOf($0) != dstRoot }
+            if !same.isEmpty {
+                let fm = FileManager.default
+                var moved = 0, clash: [String] = []
+                try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+                for u in same {
+                    let to = dest.appendingPathComponent(u.lastPathComponent)
+                    if fm.fileExists(atPath: to.path) { clash.append(u.lastPathComponent); continue }
+                    do { try fm.moveItem(at: u, to: to); moved += 1 } catch { clash.append(u.lastPathComponent) }
+                }
+                appLog("Verplaatst naar \(dest.path): \(moved), niet gelukt: \(clash.count)")
+                if copyThese.isEmpty {
+                    if dstRoot == home.path { Jobs.shared.indexMac(manual: true) } else { Jobs.shared.volume(URL(fileURLWithPath: dstRoot), manual: true) }
+                }
+                if !clash.isEmpty {
+                    alert("Niet alles verplaatst", "Er staat al iets met dezelfde naam, er wordt nooit iets overschreven: \(clash.prefix(5).joined(separator: ", "))\(clash.count > 5 ? " …" : "")")
+                } else if copyThese.isEmpty {
+                    notify("Verplaatst", "\(moved) naar \(title)")
+                }
+            }
+        }
+        guard !copyThese.isEmpty else { return }
+        run(copyThese, title: title, rescan: Offload.volumeRoot(dest), mhlRoot: dest, keepAll: true,
+            moveAfter: move, destFor: Offload.keepStructure(copyThese, into: dest))
+    }
 
     private func run(_ urls: [URL], title: String, rescan: URL?, mhlRoot: URL, keepAll: Bool = false, backup: String? = nil,
                      moveAfter: Bool = false, destFor: @escaping (FileInfo) -> URL) {

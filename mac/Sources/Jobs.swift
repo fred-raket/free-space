@@ -380,12 +380,12 @@ final class Jobs {
 
     // MARK: de Mac zelf
 
-    func indexMac(manual: Bool) {
+    func indexMac(manual: Bool, fromMenu: Bool = false) {
         if queued.contains("#mac") { return }
         queued.insert("#mac")
         queue.async {
             defer { DispatchQueue.main.async { self.queued.remove("#mac") } }
-            self.runMac(manual: manual)
+            self.runMac(manual: manual, fromMenu: fromMenu)
         }
     }
 
@@ -400,10 +400,10 @@ final class Jobs {
         return (t.takeUnretainedValue() as String) == "AC Power"
     }
 
-    private func runMac(manual: Bool) {
+    private func runMac(manual: Bool, fromMenu: Bool = false) {
         if Prefs.macIndexOff {
             appLog("Mac bijwerken overgeslagen: deze Mac wordt niet ingelezen (alleen live getoond)")
-            if manual { onMain { self.alert("Deze Mac wordt niet ingelezen", "In het menu bij Deze Mac staat \"Niet inlezen (alleen live tonen)\". Kies daar een catalogus als je ze toch wil laten inlezen.") } }
+            if fromMenu { onMain { self.alert("Deze Mac wordt niet ingelezen", "In het menu bij Deze Mac staat \"Niet inlezen (alleen live tonen)\". Kies daar een catalogus als je ze toch wil laten inlezen.") } }
             return
         }
         appLog("Mac bijwerken gestart (\(manual ? "met de hand" : "dagelijks"))")
@@ -418,7 +418,7 @@ final class Jobs {
         // Macs alleen inlezen als de catalogus dat toelaat (Teaminstellingen: "Macs inlezen en overal tonen")
         if !c.isLocalOnly, online, let t = try? API.get(base, "api/team"), (t["share_macs"] as? Bool) != true {
             appLog("Mac bijwerken overgeslagen: in \(c.name) worden Macs niet ingelezen, de Mac wordt alleen live getoond")
-            if manual { onMain { self.alert("Deze Mac wordt niet ingelezen", "In \(c.name) staat \"Macs inlezen en overal tonen\" uit. Je eigen Mac zie je live in de app. Zet het aan via Teaminstellingen als je alleen werkt en je Mac ook op andere toestellen wil zien.") } }
+            if fromMenu { onMain { self.alert("Deze Mac wordt niet ingelezen", "In \(c.name) staat \"Macs inlezen en overal tonen\" uit. Je eigen Mac zie je live in de app. Zet het aan via Teaminstellingen als je alleen werkt en je Mac ook op andere toestellen wil zien.") } }
             return
         }
         var name = Prefs.macName

@@ -46,7 +46,12 @@ if [ -n "$GITHUB_ACTIONS" ] || [ -n "$BUNDLE_PYTHON" ]; then
     L="$APP/Contents/Resources/python/$DST/lib/python3.12"
     rm -rf "$L/test" "$L/idlelib" "$L/tkinter" "$L/turtledemo" "$L/ensurepip" "$L/lib2to3" "$APP/Contents/Resources/python/$DST/include" "$APP/Contents/Resources/python/$DST/share"
     rm -f "$APP/Contents/Resources/python/$DST/lib/"libtcl* "$APP/Contents/Resources/python/$DST/lib/"libtk*
-    "$APP/Contents/Resources/python/$DST/bin/python3" -c "import sqlite3, json, http.server; print('  Python', '$DST', 'werkt')" 2>/dev/null || echo "  (Python $DST niet getest op deze Mac)"
+    # alleen testen als het de eigen architectuur is (de Intel-versie starten op een M-Mac zou Rosetta oproepen)
+    if [ "$(uname -m)" = "$DST" ]; then
+      "$APP/Contents/Resources/python/$DST/bin/python3" -c "import sqlite3, json, http.server; print('  Python', '$DST', 'werkt')" 2>/dev/null || echo "  (Python $DST werkt niet)"
+    else
+      echo "  (Python $DST niet getest op deze Mac)"
+    fi
   done
 fi
 # icoon

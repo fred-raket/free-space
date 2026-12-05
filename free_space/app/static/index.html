@@ -1213,8 +1213,22 @@ function initGrip(g, i){
 
 // Op een kaart: Canon-systeemmappen verbergen en eventueel alleen tonen wat nog nergens anders staat.
 const CARD_HIDE = new Set(['CANONMSC', 'EOSMISC', 'ML']);
+// Sorteren in de kolommen (zoals in Finder): mappen bovenaan, daarna op naam, datum, grootte of soort
+S.colSort = localStorage.getItem('colSort') || 'name';
+const COLSORT = [['name', 'Naam'], ['date', 'Datum (nieuwste eerst)'], ['size', 'Grootte (grootste eerst)'], ['kind', 'Soort']];
+function sortItems(items){
+  const nm = (a, b) => String(a.name).localeCompare(String(b.name), 'nl', {numeric: true, sensitivity: 'base'});
+  const ext = n => { const s = String(n), k = s.lastIndexOf('.'); return k > 0 ? s.slice(k + 1).toLowerCase() : ''; };
+  const by = {
+    name: nm,
+    date: (a, b) => (b.mtime || 0) - (a.mtime || 0) || nm(a, b),
+    size: (a, b) => (b.size || 0) - (a.size || 0) || nm(a, b),
+    kind: (a, b) => ext(a.name).localeCompare(ext(b.name)) || nm(a, b),
+  }[S.colSort] || nm;
+  return items.slice().sort((a, b) => (b.is_dir ? 1 : 0) - (a.is_dir ? 1 : 0) || by(a, b));
+}
 function visItems(col){
-  if(!S.disk || S.disk.kind !== 'kaart') return col.items;
+  if(!S.disk || S.disk.kind !== 'kaart') return sortItems(col.items || []);
   // mappen eerst, bestanden op opnametijd (zo kloppen de daglijnen)
   const dirs = col.items.filter(e => e.is_dir), files = col.items.filter(e => !e.is_dir).sort((x, y) => (x.mtime || 0) - (y.mtime || 0) || (x.name < y.name ? -1 : 1));
   return dirs.concat(files).filter(e => {
@@ -1391,13 +1405,20 @@ document.addEventListener('dragstart', ev => {
   ev.dataTransfer.setData('text/plain', items.map(e => e.name).join('\n'));
 });
 document.addEventListener('dragend', () => { S.drag = null; document.querySelectorAll('.dropon').forEach(x => x.classList.remove('dropon')); });
+// Slepen uit Finder: de pagina ziet geen paden, de app leest ze van het sleepbord.
+function finderDrag(ev){
+  return !S.drag && inMacApp() && ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
+}
 function dropTarget(ev){
-  if(!S.drag) return null;
+  const ext = finderDrag(ev);
+  if(!S.drag && !ext) return null;
+  if(!S.disk && !(ev.target.closest && ev.target.closest('#disks .disk[data-id]'))) return null;
+  const drag = S.drag || {disk: '', items: []};
   const r = ev.target.closest && ev.target.closest('#cols .row');
   if(r){
     const i = +r.closest('.col').dataset.i, e = (S.columns[i].items || []).find(x => x.id === +r.dataset.id);
     if(!e || !e.is_dir) return null;
-    if(S.disk.name === S.drag.disk && S.drag.items.some(x => e.path === x.path || e.path.startsWith(x.path + '/'))) return null;
+    if(S.disk.name === drag.disk && drag.items.some(x => e.path === x.path || e.path.startsWith(x.path + '/'))) return null;
     return {el: r, disk: S.disk.name, path: e.path, name: e.name};
   }
   // lege ruimte in een kolom: in de map die die kolom toont (de eerste kolom = bovenaan op de schijf)
@@ -1410,30 +1431,37 @@ function dropTarget(ev){
       if(!e) return null;
       path = e.path; name = e.name;
     }
-    if(S.disk.name === S.drag.disk && S.drag.items.some(x => path === x.path || path.startsWith(x.path + '/') || x.path.slice(0, x.path.lastIndexOf('/')) === (path === '/' ? '' : path))) return null;
+    if(S.disk.name === drag.disk && drag.items.some(x => path === x.path || path.startsWith(x.path + '/') || x.path.slice(0, x.path.lastIndexOf('/')) === (path === '/' ? '' : path))) return null;
     return {el: ce, disk: S.disk.name, path, name};
   }
   const d = ev.target.closest && ev.target.closest('#disks .disk[data-id]');
   if(d){
     const x = S.disks.find(z => z.id === +d.dataset.id);
-    if(!x || x.kind === 'kaart') return null;
+    if(!x || x.kind === 'kaart' || x.live) return null;
     return {el: d, disk: x.name, path: '/', name: x.name};
   }
   return null;
 }
 document.addEventListener('dragover', ev => {
-  const t = dropTarget(ev); if(!t) return;
+  const t = dropTarget(ev);
+  const ext = finderDrag(ev);
+  if(ext) S.finderTarget = t ? {t, at: Date.now()} : null;   // waar een Finder-sleep nu boven hangt
+  if(!t){ if(ext){ ev.preventDefault(); ev.dataTransfer.dropEffect = 'none'; } return; }
   ev.preventDefault();
-  ev.dataTransfer.dropEffect = ev.metaKey ? 'move' : 'copy';
+  ev.dataTransfer.dropEffect = (ev.metaKey || S.cmdDown) ? 'move' : 'copy';
   document.querySelectorAll('.dropon').forEach(x => { if(x !== t.el) x.classList.remove('dropon'); });
   t.el.classList.add('dropon');
 });
 document.addEventListener('dragleave', ev => { const el = ev.target.closest && ev.target.closest('.dropon'); if(el && !el.contains(ev.relatedTarget)) el.classList.remove('dropon'); });
 document.addEventListener('drop', ev => {
-  const t = dropTarget(ev); if(!t) return;
+  const ext = finderDrag(ev);
+  const t = dropTarget(ev);
+  if(!t){ if(ext) ev.preventDefault(); return; }
   ev.preventDefault();
   t.el.classList.remove('dropon');
-  const drag = S.drag, move = ev.metaKey;
+  if(ext) return doFinderDrop(t, ev.metaKey || S.cmdDown);
+  const drag = S.drag, move = ev.metaKey || !!S.cmdDown;   // Cmd: de app geeft door of Cmd ingedrukt is
+  S.cmdDown = false;
   S.drag = null;
   const go = () => appPost({cmd: 'offload', disk: drag.disk, items: drag.items.map(x => ({path: x.path, is_dir: x.is_dir, mtime: x.mtime})),
                             target: {type: 'folder', disk: t.disk, path: t.path, name: t.name, move}});
@@ -1446,6 +1474,27 @@ document.addEventListener('drop', ev => {
     $('#mvgo').onclick = () => { closeModal(); run(); };
   } else run();
 });
+// Uit Finder: de app vangt de drop op en vraagt waar je losliet (x, y in de pagina). Geeft false als dat geen doel is.
+function finderDropAt(x, y, move){
+  document.querySelectorAll('.dropon').forEach(el => el.classList.remove('dropon'));
+  S.cmdDown = false;
+  // eerst: het doel dat net oplichtte tijdens het slepen; anders: wat onder het punt ligt
+  let t = S.finderTarget && Date.now() - S.finderTarget.at < 2000 ? S.finderTarget.t : null;
+  S.finderTarget = null;
+  const el = document.elementFromPoint(x, y);
+  if(!t && el) t = dropTarget({target: el, metaKey: move, dataTransfer: {types: ['Files']}});
+  if(!t) return 'geen doel op ' + x + ',' + y + ' (' + (el ? el.tagName + '.' + (el.className || '') : 'niets') + ', venster ' + innerWidth + 'x' + innerHeight + ')';
+  doFinderDrop(t, move);
+  return true;
+}
+function doFinderDrop(t, move){
+  const go = () => appPost({cmd: 'finderDrop', disk: t.disk, path: t.path, name: t.name, move});
+  if(!move) return waitForDisks([t.disk], go);
+  modal(`<h2>Verplaatsen naar ${esc(t.disk)}?</h2>
+    <p>De gesleepte bestanden gaan naar <b>${esc(t.name)}</b>. Staan ze op een andere schijf, dan wordt eerst alles gekopieerd en gecontroleerd; pas daarna gaan de originelen naar de prullenbak.</p>
+    <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="mvgo">Verplaatsen</button></div>`);
+  $('#mvgo').onclick = () => { closeModal(); waitForDisks([t.disk], go); };
+}
 // Wachten tot alle schijven aan de Mac hangen; anders een venster "Sluit nu … aan" met Annuleren
 function waitForDisks(names, then){
   const need = () => [...new Set(names)].filter(n => !diskMounted(n));
@@ -1534,13 +1583,16 @@ window.qlClosed = () => { S.qlOpen = false; };
 function renderCrumbs(){
   const parts = [{label:S.disk.name, i:-1}];
   S.columns.forEach((col,i) => { if(col.sel){ const it = col.items.find(e=>e.id===col.sel); if(it && it.is_dir) parts.push({label:it.name, i}); }});
-  const tools = !S.disk.live && (S.disk.kind === 'ssd' || S.disk.kind === 'intern')
-    ? `<div class="tools"><label class="switch"><input type="checkbox" id="bk" ${S.showBackup?'checked':''}><span class="knob"></span>Toon wat al gebackupt is</label></div>`
+  const sortSel = `<select id="csort" class="capsel" style="width:auto;margin-left:10px" title="Sorteren">${COLSORT.map(([v, t]) => `<option value="${v}" ${S.colSort === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const tools = S.disk.kind !== 'kaart'
+    ? `<div class="tools">${!S.disk.live && (S.disk.kind === 'ssd' || S.disk.kind === 'intern') ? `<label class="switch"><input type="checkbox" id="bk" ${S.showBackup?'checked':''}><span class="knob"></span>Toon wat al gebackupt is</label>` : ''}${sortSel}</div>`
     : S.disk.kind === 'kaart'
     ? `<div class="tools"><label class="switch" title="Verbergt bestanden die al op een SSD, HDD of de Mac staan. Mappen blijven zichtbaar."><input type="checkbox" id="onew" ${S.onlyNew?'checked':''}><span class="knob"></span>Nog niet gebackupt</label>
       <span class="rfilter" title="Sterren uit de camera, zoals in Lightroom">${[[0,'Alles'],[1,'★1+'],[2,'★2+'],[3,'★3+'],[4,'★4+'],[5,'★5'],['lock','Beveiligd']].map(([v, t]) => `<button class="chip ${S.rateMin === v ? 'on' : ''}" data-r="${v}">${t}</button>`).join('')}</span></div>` : '';
   $('#crumbs').innerHTML = `<span data-i="-2">Alle schijven</span><span class="sep">›</span>` +
     parts.map((p,k) => `<span data-i="${p.i}" class="${k===parts.length-1?'last':''}">${esc(p.label)}</span>`).join('<span class="sep">›</span>') + tools;
+  const cs = $('#csort');
+  if(cs) cs.onchange = () => { S.colSort = cs.value; localStorage.setItem('colSort', cs.value); renderCols(); };
   $('#crumbs').querySelectorAll('span[data-i]').forEach(s => s.onclick = () => {
     const i = +s.dataset.i;
     if(i === -2) return welcome();

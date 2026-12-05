@@ -1072,7 +1072,9 @@ class Handler(BaseHTTPRequestHandler):
                     svc = phone_for((body.get("user") or "").strip()) or ""
                     if not svc:
                         return self.send_json({"error": "Geen telefoon gevonden voor " + (body.get("user") or "?")}, 404)
-                if not svc.startswith("notify.") or "/" in svc:
+                if not svc.startswith("notify."):
+                    svc = "notify." + svc          # ook "mobile_app_iphone" zonder "notify." ervoor
+                if "/" in svc or " " in svc:
                     return self.send_json({"error": "Geen geldige melding"}, 400)
                 ha_call("POST", "/services/notify/" + svc[7:], {"title": str(body.get("title") or "Free Space")[:200],
                                                                  "message": str(body.get("message") or "")[:2000]})

@@ -52,7 +52,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         ucc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         cfg.userContentController = ucc
         cfg.setURLSchemeHandler(MainWindowController.liveThumbs, forURLScheme: "fsthumb")   // beeldjes live van het bestand
-        web = WKWebView(frame: .zero, configuration: cfg)
+        web = DropWebView(frame: .zero, configuration: cfg)
         web.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Schijfcatalogus-app/\(appVersion)"
         if #available(macOS 13.3, *) { web.isInspectable = true }
 
@@ -792,3 +792,61 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
 /// Voor QuickLook: JavaScript in de pagina uitvoeren.
 extension MainWindowController: WKWebViewLike {}
+
+
+/// Slepen uit Finder: de pagina krijgt geen bestandspaden, dus vangt de app de drop zelf op.
+/// De pagina zoekt uit waar je losliet (map, kolom of schijf) en de app kopieert of verplaatst.
+final class DropWebView: WKWebView {
+    private func fileURLs(_ s: NSDraggingInfo) -> [URL] {
+        (s.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+    }
+    private func pagePoint(_ s: NSDraggingInfo) -> NSPoint {
+        let p = convert(s.draggingLocation, from: nil)
+        return NSPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
+    }
+    override func draggingEntered(_ s: NSDraggingInfo) -> NSDragOperation {
+        let r = super.draggingEntered(s)
+        return fileURLs(s).isEmpty ? r : op(s)
+    }
+    override func draggingUpdated(_ s: NSDraggingInfo) -> NSDragOperation {
+        // Cmd doorgeven aan de pagina: WebKit geeft de Cmd-toets niet altijd mee bij het loslaten
+        let cmd = NSEvent.modifierFlags.contains(.command)
+        if cmd != lastCmd { lastCmd = cmd; evaluateJavaScript("S.cmdDown = \(cmd)") }
+        let r = super.draggingUpdated(s)              // de pagina kleurt de map onder de muis
+        return fileURLs(s).isEmpty ? r : op(s)
+    }
+    private func op(_ s: NSDraggingInfo) -> NSDragOperation {
+        let mask = s.draggingSourceOperationMask
+        if NSEvent.modifierFlags.contains(.command), mask.contains(.move) { return .move }
+        return mask.contains(.copy) ? .copy : (mask.contains(.generic) ? .generic : .move)
+    }
+    private var lastCmd = false
+    override func draggingExited(_ s: NSDraggingInfo?) {
+        lastCmd = false
+        evaluateJavaScript("S.cmdDown = false")
+        super.draggingExited(s)
+    }
+    override func prepareForDragOperation(_ s: NSDraggingInfo) -> Bool {
+        fileURLs(s).isEmpty ? super.prepareForDragOperation(s) : true
+    }
+    override func performDragOperation(_ s: NSDraggingInfo) -> Bool {
+        let urls = fileURLs(s)
+        guard !urls.isEmpty else { return super.performDragOperation(s) }
+        let move = NSEvent.modifierFlags.contains(.command)
+        let p = pagePoint(s)
+        Offload.shared.pendingDrop = urls
+        appLog("Uit Finder losgelaten: \(urls.count) items, \(move ? "verplaatsen" : "kopiëren")")
+        evaluateJavaScript("finderDropAt(\(Int(p.x)), \(Int(p.y)), \(move))") { r, e in
+            if let e = e { appLog("Slepen uit Finder: pagina gaf een fout: \(e.localizedDescription)") }
+            if let why = r as? String { appLog("Slepen uit Finder: niet op een map of schijf losgelaten: \(why)") }
+        }
+        return true
+    }
+    override func concludeDragOperation(_ s: NSDraggingInfo?) {
+        if let s = s, !fileURLs(s).isEmpty {
+            evaluateJavaScript("document.querySelectorAll('.dropon').forEach(x => x.classList.remove('dropon'))")
+            return
+        }
+        super.concludeDragOperation(s)
+    }
+}

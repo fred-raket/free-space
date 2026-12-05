@@ -3,6 +3,7 @@
 // Vrije software onder de GNU GPL v3.0 of later, zie LICENSE.
 
 import AppKit
+import ServiceManagement
 
 let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1"
 
@@ -34,6 +35,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: .jobsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.updateStatusItem()
         }
+        // Dock-icoon: alleen zolang er een venster open is
+        for n in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification, NSWindow.didMiniaturizeNotification] {
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.async { self?.updateDockIcon() }
+            }
+        }
+    }
+
+    /// Met "Dock-icoon alleen met open venster": geen open venster meer = weg uit het Dock en uit Cmd+Tab,
+    /// de app blijft gewoon draaien in de menubalk (kaarten, schijven, kopiëren).
+    func updateDockIcon() {
+        guard Prefs.dockOnlyWithWindow else {
+            if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+            return
+        }
+        let open = NSApp.windows.contains { w in
+            w.isVisible && !w.isMiniaturized && w.styleMask.contains(.titled) && !(w is NSPanel) && w.level == .normal
+        } || NSApp.windows.contains { $0.isMiniaturized }
+        let want: NSApplication.ActivationPolicy = open ? .regular : .accessory
+        if NSApp.activationPolicy() != want { NSApp.setActivationPolicy(want) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -157,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showWindow() {
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         main.showWindow(nil)
         main.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -338,6 +360,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mh.state = Prefs.mhlAlways ? .on : .off
         mh.toolTip = "Uit: de controlegetallen staan in de catalogus, er komt niets extra tussen je beelden. Een MHL-rapport maak je dan op vraag, rechts bij een map."
         menu.addItem(mh)
+        let dk = NSMenuItem(title: "Dock-icoon alleen met open venster", action: #selector(toggleDock), keyEquivalent: "")
+        dk.target = self
+        dk.state = Prefs.dockOnlyWithWindow ? .on : .off
+        dk.toolTip = "Sluit je het venster, dan verdwijnt Free Space uit het Dock maar blijft het werken in de menubalk."
+        menu.addItem(dk)
+        if #available(macOS 13.0, *) {
+            let li = NSMenuItem(title: "Openen bij inloggen", action: #selector(toggleLogin), keyEquivalent: "")
+            li.target = self
+            li.state = SMAppService.mainApp.status == .enabled ? .on : .off
+            menu.addItem(li)
+        }
         let nt = NSMenuItem(title: Prefs.haNotify == "off" ? "Melding op je telefoon: uit…" : "Melding op je telefoon…", action: #selector(chooseNotify), keyEquivalent: "")
         nt.target = self
         nt.toolTip = "Naar welke telefoon Home Assistant een melding stuurt. Aanzetten doe je per keer met het vinkje in het kopieervenster."
@@ -435,7 +468,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func syncNow() { main.syncNow() }
     @objc private func stopJob() { Jobs.shared.cancel() }
     @objc private func sendPending() { Jobs.shared.sendPending() }
-    @objc private func macNow() { Jobs.shared.indexMac(manual: true) }
+    @objc private func macNow() { Jobs.shared.indexMac(manual: true, fromMenu: true) }
     @objc private func toggleAuto() { Prefs.autoIndex.toggle(); DiskWatcher.shared.refresh() }
     @objc private func toggleCard() { Prefs.autoCard.toggle() }
     @objc private func toggleDest() { Prefs.showDest.toggle(); main.pushMounted() }
@@ -529,6 +562,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 appLog("Melding op telefoon: \(pick)")
                 if pick != "off" { HANotify.send("Free Space", "Meldingen staan aan voor \(user.isEmpty ? (Prefs.macName ?? "deze Mac") : user).") }
             }
+        }
+    }
+
+    @objc private func toggleDock() {
+        Prefs.dockOnlyWithWindow.toggle()
+        appLog("Dock-icoon alleen met open venster: \(Prefs.dockOnlyWithWindow)")
+        updateDockIcon()
+    }
+
+    @objc private func toggleLogin() {
+        guard #available(macOS 13.0, *) else { return }
+        let s = SMAppService.mainApp
+        do {
+            if s.status == .enabled { try s.unregister() } else { try s.register() }
+            appLog("Openen bij inloggen: \(s.status == .enabled)")
+        } catch {
+            appLog("Openen bij inloggen lukte niet: \(error.localizedDescription)")
+            let a = NSAlert()
+            a.messageText = "Openen bij inloggen lukte niet"
+            a.informativeText = "Zet Free Space in de map Apps en probeer opnieuw, of voeg het toe via Systeeminstellingen › Algemeen › Inlogonderdelen."
+            a.runModal()
         }
     }
 
