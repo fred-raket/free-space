@@ -1,0 +1,94 @@
+# Free Space - werkafspraken voor Claude Code
+
+Free Space is een catalogus voor schijven, kaarten en projecten, gemaakt door Fred Raket.
+Fred werkt bij een videoproductiebedrijf (Bruutsterdam) met veel HDD's, SSD's en camerakaarten (o.a. RED, Nikon Z, DJI).
+Open source onder GPL-3.0, repository: https://github.com/fred-raket/free-space
+
+## Hoe je met Fred werkt
+
+- Antwoord in het Nederlands (Fred is Vlaming). Kort en concreet, geen lange uitleg tenzij hij erom vraagt.
+- Geen emoji, niet in antwoorden en niet in wat je bouwt (UI, docs, meldingen).
+- Bouw en test zelf (`bash mac/build.sh`) voor je zegt dat iets klaar is. Lees `mac/build.log` bij fouten.
+- Moet Fred zelf iets doen, geef dan de exacte Terminal-regel om te kopiëren.
+- Gratis en open tools, zo weinig mogelijk handwerk.
+- Commit of push pas als Fred erom vraagt. Hij gebruikt ook GitHub Desktop.
+
+## Onderdelen
+
+| Map | Wat |
+|---|---|
+| `mac/` | Mac-app in Swift/AppKit, zonder Xcode-project. `build.sh` compileert met `xcrun swiftc` (target macOS 12, arm64 + x86_64). `BUNDLE_PYTHON=1 bash build.sh` stopt een Python mee in de app (gebeurt altijd op GitHub Actions). |
+| `free_space/` | Home Assistant-add-on (`config.yaml`, `Dockerfile`). In `app/`: `server.py` + `catalog.py` (alleen Python-standaardbibliotheek, SQLite) en `static/index.html` (de hele webpagina, vanilla JS, één bestand). |
+| `windows/`, `standalone/`, `docker/` | Andere manieren om de server te draaien. |
+| `README.md`, `HANDLEIDING.md`, `CHANGELOG.md` | In het Nederlands (README ook Engels). Bijwerken bij elke feature. |
+| `.github/workflows/release.yml` | Bouwt `FreeSpace-mac.dmg` en `FreeSpace-windows.zip` bij een gepubliceerde release. |
+
+De Mac-app toont dezelfde `index.html` in een WKWebView en praat ermee via `window.webkit.messageHandlers.app` (`appPost({cmd: ...})` in JS, `userContentController` in `MainWindow.swift`, de meeste commando's gaan naar `Offload.shared.handle`). Terug naar de pagina: `runJS(...)` / `evaluateJavaScript`.
+
+Catalogus-soorten in de app (`Catalogs.swift`):
+- alleen op deze Mac (`localOnly`): eigen server via de meegeleverde Python;
+- op Home Assistant/server, met `keepLocal`: kopie op de Mac (`LocalServer`/`Sync.swift`), wijzigingen via een wachtrij (outbox);
+- op Home Assistant/server zonder kopie: `ProxyServer` toont de pagina uit de app, `/api` gaat door naar Home Assistant.
+Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
+
+## Regels die vastliggen (niet zomaar veranderen)
+
+- Kopiëren is altijd gecontroleerd: xxHash64 (`XXH64.swift`, eigen implementatie) tijdens het lezen, schrijven naar `.naam.kopie` met `F_NOCACHE`, `fsync`, teruglezen met `F_NOCACHE`, vergelijken, dan pas hernoemen. Geen MD5.
+- Nooit overschrijven. Bij verplaatsen gaan originelen pas naar de prullenbak (`trashItem`, nooit echt wissen) als de kopie gecontroleerd is. Op dezelfde schijf: gewoon `moveItem`.
+- Controlegetallen gaan naar de catalogus (`/api/hashes`, tabel `file_hashes`), geen `.mhl`-bestanden op de schijven. MHL 1.1 alleen op vraag (`/api/mhl`) of met de optie "MHL-bestand bij elke kopie".
+- Een kaart wordt door Free Space nooit gewist of geformatteerd.
+- Macs in een catalogus op Home Assistant: alleen als teaminstelling `share_macs` ("Macs inlezen en overal tonen") aan staat, standaard uit. Uit = de server weigert Mac-uploads (`uuid` begint met `mac:`), de app slaat het inlezen over, en je eigen Mac wordt live getoond (pseudo-schijf `LIVE_MAC`, id -1, via `liveList`). Macs van collega's nooit tonen. Een catalogus alleen op deze Mac leest de Mac altijd in.
+- Meldingen over "Mac wordt niet ingelezen" alleen als de gebruiker zelf "Mac nu bijwerken" kiest (`fromMenu`), niet na elke kopie.
+- Miniaturen van de Mac worden niet bewaard, maar live gemaakt (`fsthumb://`, `LiveThumb.swift`).
+- Na een update mag het welkomstscherm nooit verschijnen als de catalogus al schijven heeft.
+- Elk bronbestand begint met de GPL-kop:
+  ```
+  // Free Space - catalogus van schijven, kaarten en projecten
+  // Copyright (C) 2026 Fred Raket
+  // Vrije software onder de GNU GPL v3.0 of later, zie LICENSE.
+  ```
+  (in Python met `#`).
+
+## Versies en release
+
+Bij een nieuwe versie samen ophogen:
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 22);
+- `free_space/config.yaml`: `version`;
+- `free_space/app/server.py`: `VERSION`;
+- `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
+
+Laatste release: v1.1.0 (de commit "1.1.1" heeft de versienummers nog op 1.1.0 laten staan).
+Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
+```
+cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Space.app" dmg/ && ln -sf /Applications dmg/Applications && hdiutil create -volname "Free Space" -srcfolder dmg -ov -format UDZO ~/Desktop/FreeSpace-mac.dmg && rm -rf dmg
+```
+`build.sh` test alleen de Python van de eigen architectuur (de Intel-Python starten op een M-Mac roept Rosetta op).
+
+## Freds eigen opstelling
+
+- Tot nu toe werd er gebouwd vanuit `~/Schijfcatalogus-app` (kopie zonder GPL-koppen, alleen arm64). Die map is niet meer nodig: bouw voortaan uit deze repository. Enige verschil: de standaardcatalogi bij de allereerste start in `Catalogs.swift` (daar stonden Freds IP-adressen; bestaande installaties houden hun eigen lijst).
+- Het logboek van de app: menu Free Space > Logboek tonen (`app.log`, tot nu toe in `~/Schijfcatalogus-app/app.log`). Lees dat bij elke bugmelding eerst.
+- Twee Home Assistants (thuis en op het werk, Pi 4B), add-on bereikbaar via `homeassistant.local:8099`. Catalogi: `Fred_raket_persoonlijk` (thuis, keepLocal) en de teamcatalogus op het werk (collega's o.a. Kasper en Tycho).
+- Freds eigen add-on heet `schijfcatalogus` met nummering 1.0.x (laatste: 1.0.32) en wordt bijgewerkt met de share `addons` (Cmd+K `smb://homeassistant.local/addons`):
+  ```
+  rsync -a --delete <map>/schijfcatalogus/ /Volumes/addons/schijfcatalogus/
+  ```
+  daarna in Home Assistant "Controleren op updates" en "Bijwerken". De GitHub-add-on heet `free_space`.
+
+## Nog te testen (laatste wijzigingen, niet gebouwd of niet bevestigd)
+
+- Slepen uit Finder naar een map/schijf in Free Space (`DropWebView` in `MainWindow.swift` vangt de drop op, `finderDropAt` in de pagina zoekt het doel via `S.finderTarget`, dan `Offload.finderDrop`). Met Cmd = verplaatsen; de app geeft Cmd door via `S.cmdDown`. Bij de eerste test vond de pagina het doel niet.
+- Venster "Schijf niet aangesloten, sluit nu ... aan" bij slepen naar een schijf die niet aan de Mac hangt (`waitForDisks`).
+- Sorteren in de kolommen (Naam, Datum, Grootte, Soort; `sortItems`, `S.colSort`). Kaarten blijven op opnametijd.
+- Dock-icoon alleen met open venster (optie, standaard uit) en Openen bij inloggen (`SMAppService`).
+- Melding op de telefoon via Home Assistant: service zonder `notify.` wordt nu aangevuld.
+- Open vraag van Fred: "Downloads toevoegen ging niet": nog niet duidelijk wat hij precies probeerde.
+
+## Ideeën voor later (niet beginnen zonder dat Fred het vraagt)
+
+- Huisstijl per team: accentkleur (+ tweede kleur voor de voortgangsbalk), logo; via teaminstellingen. De pagina gebruikt al CSS-variabelen, `CopyWindow.swift` heeft eigen kleuren (blauw verloop #1636d8 > #2ecdd8).
+- Veiliger kopiëren zoals Wrangle (https://github.com/joennespreuwers/wrangle, van Freds vriend Joenne): `F_FULLFSYNC`, cache leegmaken met `msync` voor het teruglezen, hernoemen zonder overschrijven, naar twee schijven tegelijk, "veilig om te formatteren" pas bij twee kopieën op aparte fysieke schijven, namen vooraf controleren (exFAT/FAT32), hervatten na een crash, een test die een beschadigde kopie nabootst. Joenne vindt het goed dat Wrangle later als motor in Free Space komt (via `--json` of zijn daemon); eerst een tussenlaag voor het kopiëren voorzien.
+- Lijst met controlegetallen per kaartmap die je met `shasum -c` kan nakijken.
+- 360-preview voor de DJI Osmo 360 (.OSV = twee fisheye-HEVC-stromen) met ffmpeg `hstack` + `v360=dfisheye:e` (geparkeerd). Gyroflow (gratis, heeft een CLI) kan nog geen 360 stabiliseren (geparkeerd).
+- GitHub Actions: `actions/checkout@v5`, `actions/upload-artifact@v5`, `actions/setup-python@v6` (Node 20-waarschuwing).
+- Promotie: korte schermopname + pagina op fredraket.be; sterkste punt is de catalogus voor het hele team, niet alleen het kopiëren.
