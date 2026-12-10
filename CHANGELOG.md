@@ -1,5 +1,13 @@
 # Wat er veranderd is
 
+## Volgende versie
+
+- **Twee schijven met dezelfde naam worden uit elkaar gehouden.** De Mac-app herkent een schijf nu aan haar eigen ID (de volume-UUID), niet meer aan haar naam.
+  - **Waarom:** twee schijven met dezelfde naam (bv. twee keer "Untitled" of twee identieke werkschijven) werden als dezelfde schijf gezien, en de ene overschreef de andere in de catalogus.
+  - Schijven die al in de catalogus staan, krijgen hun ID vanzelf de eerste keer dat ze aangesloten worden.
+  - Staat er al een andere schijf met dezelfde naam in de catalogus, dan vraagt de app "Is dit dezelfde schijf?". Bij Nee komt ze er apart bij als "Naam (2)".
+- De naam "Naam (2)" blijft nu staan bij elke nieuwe indexering, in plaats van te verspringen naar "(3)" en terug.
+
 ## 1.1.0
 
 Een grote update rond kopiëren: sneller, met een backup naar een tweede schijf, slepen en plakken, en een melding op je telefoon. Daarnaast twee mappen vergelijken, eigen soorten projecten en beeldjes in de lijst.

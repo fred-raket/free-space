@@ -190,8 +190,11 @@ final class Jobs {
         defer { appLog("Schijf \(name): gedaan") }
         defer { DispatchQueue.main.async { self.queued.remove(name) } }
         let store = CatalogStore.shared
-        let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeLocalizedFormatDescriptionKey])
-        var info: [String: Any] = ["uuid": "web:" + name, "name": name, "is_mount": true,
+        let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeLocalizedFormatDescriptionKey, .volumeUUIDStringKey])
+        // de echte ID van de schijf, zodat twee schijven met dezelfde naam uit elkaar gehouden worden
+        // (zonder volume-UUID, bv. sommige FAT-schijven: zoals vroeger op naam)
+        let uuid = v?.volumeUUIDString.map { "vol:" + $0 } ?? ("web:" + name)
+        var info: [String: Any] = ["uuid": uuid, "name": name, "is_mount": true,
                                    "fs": v?.volumeLocalizedFormatDescription.map { $0 as Any } ?? NSNull(),
                                    "capacity": v?.volumeTotalCapacity.map { $0 as Any } ?? NSNull(),
                                    "free": v?.volumeAvailableCapacity.map { $0 as Any } ?? NSNull(),
@@ -210,7 +213,20 @@ final class Jobs {
             // bekende schijf: kijken of de catalogus ze nog kent
             if let r = try? API.post(base, "api/check", ["info": info]), let st = r["status"] as? String {
                 if st == "known" { decision = "same" }
-                else if st == "name_match" { decision = "same" }
+                else if st == "name_match" {
+                    let cand = (r["candidate"] as? [String: Any]) ?? [:]
+                    if Jobs.nameOnlyID(base, cand) {
+                        // schijf uit een vorige versie, alleen op naam gekend: de echte ID wordt nu gekoppeld
+                        appLog("Schijf \(name): ID gekoppeld aan de bestaande schijf in \(c.name)")
+                        decision = "same"
+                    } else {
+                        appLog("Schijf \(name): andere ID dan \(name) in \(c.name), wacht op antwoord in het venster")
+                        let same = onMain { self.confirm("Is dit dezelfde schijf als \(name) in \(c.name)?",
+                                                         "In \(c.name) staat al een andere schijf met de naam \(name). Kies Nee als dit een andere schijf is: ze komt er dan apart bij, als \(name) (2).",
+                                                         yes: "Ja, dezelfde schijf", no: "Nee, een andere") }
+                        decision = same ? "same" : "new"
+                    }
+                }
             }
         } else if catalog == nil {
             // nog niet gekend in de app: in de bereikbare catalogi zoeken
@@ -870,6 +886,14 @@ final class Jobs {
         guard a.runModal() == .alertFirstButtonReturn else { return nil }
         if let f = field { return f.stringValue.trimmingCharacters(in: .whitespaces) }
         return pop?.titleOfSelectedItem
+    }
+
+    /// Is de schijf in de catalogus nog alleen op naam gekend (ID "web:...", van voor de echte volume-ID)?
+    static func nameOnlyID(_ base: URL, _ cand: [String: Any]) -> Bool {
+        guard let id = cand["id"] as? Int,
+              let list = (try? API.get(base, "api/disks"))?["list"] as? [[String: Any]],
+              let d = list.first(where: { ($0["id"] as? Int) == id }) else { return false }
+        return (d["uuid"] as? String)?.hasPrefix("web:") == true
     }
 
     private func confirm(_ title: String, _ text: String, yes: String, no: String) -> Bool {

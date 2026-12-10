@@ -401,12 +401,23 @@ def find_disk(con, info):
     return "new", None
 
 
-def unique_name(con, name):
+def unique_name(con, name, skip=None):
     n, i = name, 2
-    while con.execute("SELECT 1 FROM disks WHERE name=?", (n,)).fetchone():
+    while con.execute("SELECT 1 FROM disks WHERE name=? AND id IS NOT ?", (n, skip)).fetchone():
         n = f"{name} ({i})"
         i += 1
     return n
+
+
+def keep_name(con, row, new):
+    """Naam voor een bekende schijf. Twee schijven met dezelfde naam heten in de catalogus
+    'X' en 'X (2)': die '(2)' moet blijven staan, niet bij elke indexering verspringen."""
+    old = row["name"]
+    if not new or new == old:
+        return old
+    if old and old.startswith(new + " (") and old.endswith(")") and old[len(new) + 2:-1].isdigit():
+        return old
+    return unique_name(con, new, skip=row["id"])
 
 
 def store(con, disk_id, disk_name, entries):
@@ -436,9 +447,7 @@ def ingest(con, info, user, decision, entries, mount_path=None):
     status, row = find_disk(con, info)
     if status == "known":
         disk_id = row["id"]
-        name = info["name"] if info.get("is_mount", True) else row["name"]
-        if name != row["name"]:
-            name = unique_name(con, name)
+        name = keep_name(con, row, info["name"]) if info.get("is_mount", True) else row["name"]
     elif status == "name_match" and decision == "same":
         disk_id = row["id"]
         name = row["name"]
@@ -540,8 +549,9 @@ def register(con, info, user, decision, mount_path=None):
     status, row = find_disk(con, info)
     if status == "known":
         disk_id, name = row["id"], row["name"]
-        if info.get("name") and info["name"] != name:
-            name = unique_name(con, info["name"])
+        new = keep_name(con, row, info.get("name"))
+        if new != name:
+            name = new
             con.execute("UPDATE disks SET name=? WHERE id=?", (name, disk_id))
     elif status == "name_match" and decision == "same":
         disk_id, name = row["id"], row["name"]
