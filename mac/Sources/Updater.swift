@@ -10,12 +10,14 @@ final class Updater {
     static let repo = "fred-raket/free-space"
     private var busy = false
     private var timer: Timer?
+    /// Nieuwere versie die gevonden is (ook als de melding nu niet getoond wordt): het menu toont ze.
+    private(set) var available: Release?
 
     struct Release { let version: String; let notes: String; let dmg: URL; let page: URL? }
 
     /// Bij het opstarten en daarna elke dag stil kijken.
     func start() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { self.check(manual: false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self.check(manual: false) }
         timer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in self?.check(manual: false) }
     }
 
@@ -69,13 +71,46 @@ final class Updater {
                     if manual { self.alert("Je bent bij", "Je hebt de nieuwste versie van Free Space (\(appVersion)).") }
                     return
                 }
-                if !manual && UserDefaults.standard.string(forKey: "skipVersion") == r.version { return }
-                self.offer(r)
+                self.available = r
+                if manual { return self.offer(r) }
+                if UserDefaults.standard.string(forKey: "skipVersion") == r.version { return }
+                // niet tussen het werk door: niet tijdens een kopie of indexering, en alleen met het venster open
+                self.remindIfDue()
             }
         }
     }
 
-    private func offer(_ r: Release) {
+    /// Niet opdringerig: de eerste keer meteen, na "Later" nog eens na 3 dagen, daarna om de 7 dagen.
+    static func remindNow(_ version: String) -> Bool {
+        let d = UserDefaults.standard
+        let count = d.integer(forKey: "updShown." + version)
+        guard count > 0 else { return true }
+        let last = d.double(forKey: "updLast." + version)
+        let wait: Double = (count == 1 ? 3 : 7) * 24 * 3600
+        return Date().timeIntervalSince1970 - last >= wait
+    }
+
+    private static func shown(_ version: String) {
+        let d = UserDefaults.standard
+        d.set(d.integer(forKey: "updShown." + version) + 1, forKey: "updShown." + version)
+        d.set(Date().timeIntervalSince1970, forKey: "updLast." + version)
+    }
+
+    /// Venster geopend: de al gevonden update tonen als het weer tijd is (zonder opnieuw naar GitHub te gaan).
+    func remindIfDue() {
+        guard let r = available, Updater.newer(r.version, than: appVersion),
+              UserDefaults.standard.string(forKey: "skipVersion") != r.version, Updater.remindNow(r.version),
+              !CopyProgressWindow.busy, !Jobs.shared.running,
+              let w = (NSApp.delegate as? AppDelegate)?.main.window, w.isVisible, w.attachedSheet == nil else { return }
+        offer(r, sheetOn: w)
+    }
+
+    /// Vanuit het menu: meteen bijwerken als we de versie al kennen, anders eerst kijken.
+    func menuAction() {
+        if let r = available, Updater.newer(r.version, than: appVersion) { offer(r) } else { check(manual: true) }
+    }
+
+    private func offer(_ r: Release, sheetOn w: NSWindow? = nil) {
         let a = NSAlert()
         a.messageText = "Free Space \(r.version) is er"
         var notes = r.notes.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -84,11 +119,22 @@ final class Updater {
         a.addButton(withTitle: "Nu bijwerken")
         a.addButton(withTitle: "Later")
         a.addButton(withTitle: "Deze versie overslaan")
-        NSApp.activate(ignoringOtherApps: true)
-        switch a.runModal() {
-        case .alertFirstButtonReturn: install(r)
-        case .alertThirdButtonReturn: UserDefaults.standard.set(r.version, forKey: "skipVersion")
-        default: break
+        let handle: (NSApplication.ModalResponse) -> Void = { resp in
+            switch resp {
+            case .alertFirstButtonReturn: self.install(r)
+            case .alertThirdButtonReturn: UserDefaults.standard.set(r.version, forKey: "skipVersion")
+            default: break
+            }
+        }
+        if let w = w {
+            // als blad aan het venster, zonder de app naar voren te halen
+            a.informativeText += "\n\nLater kan je altijd bijwerken via het menu Free Space."
+            Updater.shown(r.version)
+            appLog("Update \(r.version) gemeld (keer \(UserDefaults.standard.integer(forKey: "updShown." + r.version)))")
+            a.beginSheetModal(for: w, completionHandler: handle)
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            handle(a.runModal())
         }
     }
 

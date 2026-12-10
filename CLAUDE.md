@@ -77,6 +77,9 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 
 ## Nog te testen (laatste wijzigingen, niet gebouwd of niet bevestigd)
 
+- Huisstijl/kleur (1.1.1): stap Huisstijl in welkomstscherm en instellingen. In de browser getest, niet in de app.
+- Projectnummers (1.1.1): instellingen > "Toon een bestaande projectmap…" in de app (Finder als blad), Nieuw project met nummer, herkennen in de catalogus. In de browser getest met een testcatalogus, niet in de app.
+
 - Slepen uit Finder naar een map/schijf in Free Space (`DropWebView` in `MainWindow.swift` vangt de drop op, `finderDropAt` in de pagina zoekt het doel via `S.finderTarget`, dan `Offload.finderDrop`). Met Cmd = verplaatsen; de app geeft Cmd door via `S.cmdDown`. Bij de eerste test vond de pagina het doel niet.
 - Venster "Schijf niet aangesloten, sluit nu ... aan" bij slepen naar een schijf die niet aan de Mac hangt (`waitForDisks`).
 - Sorteren in de kolommen (Naam, Datum, Grootte, Soort; `sortItems`, `S.colSort`). Kaarten blijven op opnametijd.
@@ -84,13 +87,20 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - Melding op de telefoon via Home Assistant: service zonder `notify.` wordt nu aangevuld.
 - Open vraag van Fred: "Downloads toevoegen ging niet": nog niet duidelijk wat hij precies probeerde.
 
-## Meenemen bij de volgende bouw (Fred: nu nog niet bouwen)
+## Meenemen bij de volgende bouw
 
-- Verwarrend: catalogus verwijderd terwijl een schijf daarvan aan de Mac hing; de app opende een andere catalogus en daar stond een schijf als "Aangesloten" die niet bij die catalogus hoort (waarschijnlijk niet geïndexeerd). Oorzaak vermoedelijk: "aangesloten" gaat op naam (`online` in `index.html`: `diskMounted(d.name)`, `presentMac(d)`, server `PRESENCE` op naam), dus een schijf met dezelfde naam in de andere catalogus (bv. "Untitled") lijkt aangesloten. Oplossen: aangesloten bepalen op volume-ID (`vol:`), zoals bij het inlezen nu. Ook: bij het verwijderen van een catalogus de instellingen per schijf (`Prefs.disk`, `catalogID`) die ernaar wijzen opruimen, zodat zo'n schijf bij het volgende aansluiten als nieuw gevraagd wordt.
+- GEBOUWD (1.1.1, niet getest door Fred): "aangesloten" op volume-ID (`__scMountedIds` uit `pushMounted`, `diskOn(d)`/`mountName(d)` in de pagina); bij catalogus verwijderen `Prefs.forgetDisks(ofCatalog:)`. De server `PRESENCE` (andere Macs, op naam) is niet veranderd.
+- GEBOUWD (1.1.1): "Plaats kiezen" bij Nieuw project als blad (`Offload.newProject`, `reachableWithoutWaiting`).
+
+## Gevraagd door nieuwe gebruikers (december 2026, nog niet gebouwd)
+
+- Projectnaam met projectnummer: GEBOUWD (in 1.1.1, nog niet getest door Fred). Teaminstellingen `proj_name` ("date"/"number"), `num_prefix`, `num_len`; `number_rx`/`project_dater`/`scan_projects` in `catalog.py`; in de pagina `learnName`, `exampleName(o)`, `isProject`, venster Nieuw project; "Toon een bestaande projectmap…" via `obPick` met kind `_project` (`Welcome.swift`, nu als blad). Een andere instelling scant alle schijven stil opnieuw.
+- In de mediamap een submap per camera: GEBOUWD in 1.1.1 (niet getest door Fred). `CameraID.swift` leest de camera per bestand (foto: ImageIO TIFF Model + EXIF BodySerialNumber; video: AVFoundation alle metadataformaten, Canon `uiso/manu`/`modl` als data, Canon-serienummer uit de eerste 64 KB na `CNCV`; Sony `M01.XML`; RED cameraletter). `Sorter`: map = model, + laatste 4 cijfers serienummer als er van hetzelfde model meerdere zijn; onleesbaar = naam van de kaart. Instelling per soort: `templates[k].per_camera` (vakje bij "Bestanden van de kaart komen in"); de pagina stuurt `perCamera` (nieuw project) of `medias`/`camMedias` (bestaand project). Nog niet: eigen naam per camera geven, per dag/kaart. Getest op Canon R6 III CR3/JPG/MP4; Nikon, DJI, Sony niet getest.
+- Huisstijl: zie hieronder, ook gevraagd.
 
 ## Ideeën voor later (niet beginnen zonder dat Fred het vraagt)
 
-- Huisstijl per team: accentkleur (+ tweede kleur voor de voortgangsbalk), logo; via teaminstellingen. De pagina gebruikt al CSS-variabelen, `CopyWindow.swift` heeft eigen kleuren (blauw verloop #1636d8 > #2ecdd8).
+- GEBOUWD in 1.1.1 (teaminstellingen `accent` en `accent_text` (letters op die kleur), keuze Free Space of eigen kleur via kleurcode of kleurvenster met pipet, geen afbeelding inladen, `applyAccent` in de pagina, stap `style` in het welkomstscherm): Huisstijl per catalogus (team of alleen): alleen een hoofdkleur, geen eigen logo (het Free Space-logo blijft), via de instellingen en als stap in het welkomstscherm (overslaan = standaard). Fred wil de voortgangsbalk van het kopieervenster blauw laten: geen tweede kleur, `CopyWindow.swift` houdt zijn blauwe verloop (#1636d8 > #2ecdd8). De pagina gebruikt al CSS-variabelen.
 - Veiliger kopiëren zoals Wrangle (https://github.com/joennespreuwers/wrangle, van Freds vriend Joenne): `F_FULLFSYNC`, cache leegmaken met `msync` voor het teruglezen, hernoemen zonder overschrijven, naar twee schijven tegelijk, "veilig om te formatteren" pas bij twee kopieën op aparte fysieke schijven, namen vooraf controleren (exFAT/FAT32), hervatten na een crash, een test die een beschadigde kopie nabootst. Joenne vindt het goed dat Wrangle later als motor in Free Space komt (via `--json` of zijn daemon); eerst een tussenlaag voor het kopiëren voorzien.
 - Lijst met controlegetallen per kaartmap die je met `shasum -c` kan nakijken.
 - Festivals/meerdere cameramensen: Free Space herkent bij het inlezen van een kaart van welke camera ze komt en dus van wie, en zet de beelden in het project in de map van die persoon (bv. `Project/Kasper/...`). Herkennen via het serienummer van de camera in de metadata (Nikon EXIF `BodySerialNumber`, RED camera-ID/reel in de clipnaam zoals `A001`, DJI serienummer), met als terugval de kaart zelf (volume-UUID). Koppeling camera > persoon in de teaminstellingen, één keer instellen; onbekende camera: één keer vragen van wie ze is en onthouden. (idee van Fred, 10 december 2026, nog niet gebouwd)

@@ -97,56 +97,50 @@ final class Offload {
             let proj = vol.appendingPathComponent(String(path.drop(while: { $0 == "/" })))
             let fm = FileManager.default
             var media = proj
-            for m in ["02_MEDIA", "02_RAW_FOTOS"] where fm.fileExists(atPath: proj.appendingPathComponent(m).path) {
+            var perCamera = false
+            // mediamappen van de soorten in de instellingen (de pagina stuurt ze mee), anders de standaard
+            let medias = (target["medias"] as? [String] ?? []) + ["02_MEDIA", "02_RAW_FOTOS"]
+            let camMedias = Set(target["camMedias"] as? [String] ?? [])
+            for m in medias where !m.isEmpty && !m.contains("..") && fm.fileExists(atPath: proj.appendingPathComponent(m).path) {
                 media = proj.appendingPathComponent(m)
+                perCamera = camMedias.contains(m)
                 break
             }
             run(urls, title: target["name"] as? String ?? proj.lastPathComponent, rescan: Offload.volumeRoot(vol), mhlRoot: media,
-                backup: target["backup"] as? String) { _ in media }
+                backup: target["backup"] as? String, perCamera: perCamera) { _ in media }
         case "new":
             guard let folder = target["folder"] as? String else { return }
-            var vol: URL
-            var rescan: URL?
             if target["pick"] as? Bool == true {
-                // zelf een plek kiezen in Finder (ook op deze Mac)
+                // zelf een plek kiezen in Finder (ook op deze Mac), als blad aan het venster:
+                // runModal vanuit de pagina kon de app laten vastlopen (draaiend bolletje)
                 let p = NSOpenPanel()
                 p.canChooseDirectories = true
                 p.canChooseFiles = false
                 p.canCreateDirectories = true
                 p.prompt = "Hier maken"
                 p.message = "Kies de map waarin het project \(folder) moet komen"
-                if let last = UserDefaults.standard.string(forKey: "lastProjectDir") { p.directoryURL = URL(fileURLWithPath: last) }
-                NSApp.activate(ignoringOtherApps: true)
-                guard p.runModal() == .OK, let u = p.url else { return }
-                UserDefaults.standard.set(u.path, forKey: "lastProjectDir")
-                vol = u
-                rescan = Offload.volumeRoot(u)
+                if let last = UserDefaults.standard.string(forKey: "lastProjectDir"), Offload.reachableWithoutWaiting(last) {
+                    p.directoryURL = URL(fileURLWithPath: last)
+                } else {
+                    p.directoryURL = URL(fileURLWithPath: "/Volumes")
+                }
+                let done: (URL?) -> Void = { u in
+                    guard let u = u else { return }
+                    UserDefaults.standard.set(u.path, forKey: "lastProjectDir")
+                    self.newProject(urls, target: target, folder: folder, vol: u, rescan: Offload.volumeRoot(u))
+                }
+                if let w = (NSApp.delegate as? AppDelegate)?.main.window {
+                    p.beginSheetModal(for: w) { r in done(r == .OK ? p.url : nil) }
+                } else {
+                    NSApp.activate(ignoringOtherApps: true)
+                    done(p.runModal() == .OK ? p.url : nil)
+                }
             } else {
                 guard let dn = target["disk"] as? String, let v = Offload.mount(dn) else {
                     return alert("Schijf niet aangesloten", "Sluit de SSD aan.")
                 }
-                vol = v
-                rescan = Offload.volumeRoot(v)
+                newProject(urls, target: target, folder: folder, vol: v, rescan: Offload.volumeRoot(v))
             }
-            let ptype = target["ptype"] as? String ?? "video"
-            // de pagina stuurt de mappen mee (ook voor eigen soorten); anders de mappen van deze Mac
-            var tpl = Prefs.templates[ptype] ?? Prefs.templates["los"]!
-            if let f = target["folders"] as? [String] {
-                tpl = (f.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) }.filter { !$0.isEmpty && !$0.contains("..") },
-                       (target["media"] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ ")))
-            }
-            let proj = vol.appendingPathComponent(folder, isDirectory: true)
-            do {
-                try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)
-                for f in tpl.folders {
-                    try FileManager.default.createDirectory(at: proj.appendingPathComponent(f), withIntermediateDirectories: true)
-                }
-            } catch {
-                return alert("Project kon niet gemaakt worden", error.localizedDescription)
-            }
-            let media = tpl.media.isEmpty ? proj : proj.appendingPathComponent(tpl.media)
-            try? FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
-            run(urls, title: folder, rescan: rescan, mhlRoot: media, backup: target["backup"] as? String) { _ in media }
         case "dest":
             guard let id = target["id"] as? String, let d = Prefs.dests.first(where: { $0.id == id }) else { return }
             let base = URL(fileURLWithPath: d.path, isDirectory: true)
@@ -211,6 +205,40 @@ final class Offload {
         default:
             break
         }
+    }
+
+    /// Nieuw project maken (mappen van de soort) en de bestanden erin kopiëren.
+    private func newProject(_ urls: [URL], target: [String: Any], folder: String, vol: URL, rescan: URL?) {
+        let ptype = target["ptype"] as? String ?? "video"
+        // de pagina stuurt de mappen mee (ook voor eigen soorten); anders de mappen van deze Mac
+        var tpl = Prefs.templates[ptype] ?? Prefs.templates["los"]!
+        if let f = target["folders"] as? [String] {
+            tpl = (f.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) }.filter { !$0.isEmpty && !$0.contains("..") },
+                   (target["media"] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ ")))
+        }
+        let proj = vol.appendingPathComponent(folder, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)
+            for f in tpl.folders {
+                try FileManager.default.createDirectory(at: proj.appendingPathComponent(f), withIntermediateDirectories: true)
+            }
+        } catch {
+            return alert("Project kon niet gemaakt worden", error.localizedDescription)
+        }
+        let media = tpl.media.isEmpty ? proj : proj.appendingPathComponent(tpl.media)
+        try? FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        run(urls, title: folder, rescan: rescan, mhlRoot: media, backup: target["backup"] as? String,
+            perCamera: target["perCamera"] as? Bool == true) { _ in media }
+    }
+
+    /// Kan het Finder-venster hier beginnen zonder te wachten? Op deze Mac, of op een schijf die nu
+    /// aangesloten is (zonder de schijf zelf aan te spreken: een weggevallen netwerkschijf kan lang blokkeren).
+    static func reachableWithoutWaiting(_ path: String) -> Bool {
+        let parts = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
+        guard parts.count >= 3, parts[1] == "Volumes" else { return path.hasPrefix(NSHomeDirectory()) }
+        let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
+        guard let vol = mounted.first(where: { $0.standardizedFileURL.pathComponents.count >= 3 && $0.standardizedFileURL.pathComponents[2] == parts[2] }) else { return false }
+        return (try? vol.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
     }
 
     /// Externe schijf (/Volumes/X) van een plek, of nil als het op de Mac zelf staat.
@@ -327,7 +355,7 @@ final class Offload {
     }
 
     private func run(_ urls: [URL], title: String, rescan: URL?, mhlRoot: URL, keepAll: Bool = false, backup: String? = nil,
-                     moveAfter: Bool = false, destFor: @escaping (FileInfo) -> URL) {
+                     moveAfter: Bool = false, perCamera: Bool = false, destFor baseDest: @escaping (FileInfo) -> URL) {
         cancelFlag = false
         let win: CopyProgressWindow = Thread.isMainThread ? CopyProgressWindow.open(title: title)
             : DispatchQueue.main.sync { CopyProgressWindow.open(title: title) }
@@ -338,6 +366,20 @@ final class Offload {
                 return self.alert("Niets te kopiëren", "In de selectie staan geen bestanden (systeembestandjes van de camera worden overgeslagen).")
             }
             let total = srcs.reduce(Int64(0)) { $0 + $1.size }
+            // submap per camera: de camera uit elk bestand zelf (een kaart zit niet altijd in dezelfde camera);
+            // niet te lezen: de naam van de kaart
+            var destFor = baseDest
+            if perCamera {
+                self.setStatus("Camera's herkennen…")
+                let sorter = CameraID.Sorter(sources: srcs.map { ($0.url, $0.isDir) }) { u in
+                    Offload.volumeRoot(u).map { Jobs.volumeName($0) } ?? "Andere"
+                }
+                destFor = { fi in
+                    let d = baseDest(fi)
+                    guard let u = fi.url else { return d }
+                    return d.appendingPathComponent(sorter.name(for: u), isDirectory: true)
+                }
+            }
             let firstDest = destFor(FileInfo(mtime: srcs[0].mtimeSec, url: srcs[0].url))
             try? FileManager.default.createDirectory(at: firstDest, withIntermediateDirectories: true)
             if let free = Jobs.freeSpace(firstDest), free > 0, free < total {

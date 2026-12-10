@@ -132,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         showWindow()
         main.runJS("if(window.goHome){ goHome(); fitDialog('ssd'); }")
     }
-    @objc private func checkUpdates() { Updater.shared.check(manual: true) }
+    @objc private func checkUpdates() { Updater.shared.menuAction() }
 
     /// Het logboek openen (handig om door te sturen als er iets misloopt).
     @objc private func showLog() {
@@ -182,6 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.showWindow(nil)
         main.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        // bij het openen van het venster: een gevonden update melden als het weer tijd is
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Updater.shared.remindIfDue() }
     }
 
     // MARK: menubalk bovenaan (icoontje)
@@ -220,6 +222,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Menu's opbouwen op het moment dat ze opengaan, zodat ze altijd kloppen.
+    /// "Teaminstellingen" heet "Projectinstellingen" bij een catalogus die alleen op deze Mac staat.
+    @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(teamSettings) {
+            item.title = CatalogStore.shared.selected?.isLocalOnly == true ? "Projectinstellingen…" : "Teaminstellingen…"
+        }
+        if item.action == #selector(checkUpdates) {
+            // een gevonden update blijft rustig zichtbaar in het menu, ook als de melding niet getoond wordt
+            if let r = Updater.shared.available, Updater.newer(r.version, than: appVersion) {
+                item.title = "Bijwerken naar \(r.version)…"
+            } else {
+                item.title = "Zoeken naar updates…"
+            }
+        }
+        return true
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         if menu === catalogMenu {
@@ -785,6 +803,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard a.runModal() == .alertFirstButtonReturn else { return }
         LocalServer.shared.stop()
         OwnServer.shared.stop(c.id)
+        let n = Prefs.forgetDisks(ofCatalog: c.id)
+        appLog("Catalogus \(c.name) verwijderd, \(n) schijfinstelling(en) opgeruimd")
         store.remove(id: c.id)
         main.rebuildPopup()
         main.connect()

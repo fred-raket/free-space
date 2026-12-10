@@ -402,6 +402,12 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         let nameOf = { (u: URL) in cards.contains(u) ? u.lastPathComponent : Jobs.volumeName(u) }
         var names = vols.map(nameOf)
         names.append(Prefs.macShownName)                    // deze Mac zelf is altijd "aangesloten"
+        // schijven op hun ID (zoals bij het inlezen): "vol:UUID" -> naam onder /Volumes.
+        // Zo lijkt een andere schijf met dezelfde naam niet aangesloten.
+        var ids: [String: String] = [:]
+        for u in Jobs.mountedDisks() {
+            if let id = (try? u.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString { ids["vol:" + id] = nameOf(u) }
+        }
         let infos: [[String: Any]] = vols.map { u in
             let v = try? u.resourceValues(forKeys: [.volumeTotalCapacityKey])
             return ["name": nameOf(u), "free": Jobs.freeSpace(u) ?? 0, "total": v?.volumeTotalCapacity ?? 0]
@@ -417,7 +423,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
                                     "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard]
         if let t = Prefs.pendingTeam { prefs["pendingTeam"] = t }
         if let j = pendingJoin { prefs["join"] = j }          // de pagina meldt obJoinSeen als ze het heeft
-        let code = "window.__scApp = true; window.__scMounted = \(js(names)); window.__scVolumes = \(js(infos)); window.__scThumbs = \(lastThumbs); "
+        let code = "window.__scApp = true; window.__scMounted = \(js(names)); window.__scMountedIds = \(js(ids)); window.__scVolumes = \(js(infos)); window.__scThumbs = \(lastThumbs); "
             + "window.__scDest = \(js(dests)); window.__scPrefs = \(js(prefs)); window.__scOthers = \(js(Jobs.shared.othersOnline)); if(window.__scApply) window.__scApply(); if(window.loadDisks) loadDisks(); "
             + "if(window.obNative) obNative();"
         web.evaluateJavaScript(code, completionHandler: nil)
@@ -603,11 +609,9 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             return
         }
         appLog("\(disk): map \(old) hernoemd naar \(new)")
-        // projectgegevens meenemen naar de nieuwe naam
-        let isProject = { (s: String) in
-            (s.count >= 6 && s.prefix(6).allSatisfy(\.isNumber)) || s.range(of: "^(19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}", options: .regularExpression) != nil
-        }
-        if isProject(old), let base = activeURL {
+        // projectgegevens meenemen naar de nieuwe naam (de catalogus weet of het een project is:
+        // datum of projectnummer, zoals ingesteld; voor een gewone map verandert er niets)
+        if let base = activeURL {
             DispatchQueue.global().async { _ = try? API.post(base, "api/project_rename", ["old": old, "new": new]) }
         }
         // schijf opnieuw inlezen (de Mac zelf: via Mac bijwerken)

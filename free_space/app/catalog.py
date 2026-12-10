@@ -653,6 +653,7 @@ import re
 PROJECT_RE = re.compile(r"^(\d{2})(\d{2})(\d{2})")
 PROJECT_RE_ISO = re.compile(r"^((?:19|20)\d{2})-(\d{2})-(\d{2})")
 PROJECT_RE_8 = re.compile(r"^((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)")
+DATE_START = re.compile(r"^(\d{6}|[12]\d{3}-\d{2}-\d{2})")     # zoals de GLOB's in scan_projects
 
 
 def project_date(name):
@@ -671,6 +672,30 @@ def project_date(name):
     return None
 
 
+def number_rx(team):
+    """Regex voor projectmappen met een projectnummer vooraan (bv. 26123_naam of P0042 naam), of None."""
+    if (team or {}).get("proj_name") != "number":
+        return None
+    prefix = re.escape(team.get("num_prefix") or "")
+    n = int(team.get("num_len") or 0)
+    digits = r"\d{%d}" % n if n else r"\d{3,10}"
+    return re.compile("^" + prefix + digits + r"(?!\d)", re.I)
+
+
+def project_dater(con):
+    """Functie naam -> projectdatum. Bij projectnummers is de naam geen datum: dan None
+    (scan_projects neemt dan de datum van de map)."""
+    team = get_team(con)
+    nrx = number_rx(team)
+    free_len = not int(team.get("num_len") or 0)
+    def pd(name):
+        d = project_date(name)
+        if nrx and nrx.match(name) and not (free_len and d):
+            return None
+        return d
+    return pd
+
+
 # ---------------------------------------------------------------- teaminstellingen
 
 TEAM_DEFAULTS = {
@@ -684,6 +709,11 @@ TEAM_DEFAULTS = {
     },
     "keep_years": 0,                   # 0 = geen standaard bewaartermijn
     "share_macs": False,               # Macs inlezen en voor iedereen tonen (alleen werken); uit = alleen live in de app
+    "proj_name": "date",               # projectmap begint met een datum ("date") of met een projectnummer ("number")
+    "num_prefix": "",                  # letters voor het nummer, bv. "P" in P0042 (mag leeg)
+    "num_len": 0,                      # aantal cijfers van het nummer; 0 = vrij (3 tot 10)
+    "accent": "",                      # hoofdkleur (huisstijl), bv. "#ff6a00"; leeg = standaard van Free Space
+    "accent_text": "",                 # kleur van de letters op die kleur (knoppen); leeg = automatisch wit of zwart
 }
 
 
@@ -789,6 +819,7 @@ def macs_allowed(con):
 def set_team(con, settings, by=""):
     allowed = set(TEAM_DEFAULTS)
     now = time.time()
+    before = {k: get_team(con).get(k) for k in ("proj_name", "num_prefix", "num_len")}
     with _db_lock:
         for k, v in (settings or {}).items():
             if k not in allowed:
@@ -801,10 +832,28 @@ def set_team(con, settings, by=""):
                 v = bool(v)
             if k == "keep_years":
                 v = max(0, min(50, int(v or 0)))
+            if k == "proj_name" and v not in ("date", "number"):
+                continue
+            if k in ("accent", "accent_text"):
+                v = str(v or "").strip()
+                if v and not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
+                    continue
+            if k == "num_prefix":
+                v = re.sub(r"[^A-Za-z]", "", str(v or ""))[:6]
+            if k == "num_len":
+                try:
+                    v = max(0, min(10, int(v or 0)))
+                except (TypeError, ValueError):
+                    continue
             con.execute("INSERT OR REPLACE INTO team_settings(key, value, updated, by) VALUES (?,?,?,?)",
                         (k, json.dumps(v), now, (by or "")[:80]))
         con.commit()
-    return get_team(con)
+    after = get_team(con)
+    if any(after.get(k) != v for k, v in before.items()):
+        # andere projectnamen: alle schijven opnieuw nakijken (stil: geen "gezien"/"weg" in de tijdlijn)
+        for d in con.execute("SELECT id FROM disks").fetchall():
+            scan_projects(con, d["id"], quiet=True)
+    return after
 
 
 def aggregate(con, disk_id, backup=False):
@@ -862,17 +911,33 @@ def refresh_backups(con):
     con.commit()
 
 
-def scan_projects(con, disk_id, ts=None):
-    """Zoekt projectmappen (naam begint met een datum) en werkt de tijdlijn bij."""
+def scan_projects(con, disk_id, ts=None, quiet=False):
+    """Zoekt projectmappen (naam begint met een datum, of met een projectnummer als het team
+    dat zo instelde) en werkt de tijdlijn bij. quiet: na een andere instelling, niets in de tijdlijn."""
     ts = ts or time.time()
     disk = con.execute("SELECT name FROM disks WHERE id=?", (disk_id,)).fetchone()
     disk_name = disk["name"] if disk else "?"
-    rows = con.execute("SELECT name, path, size, desc_files FROM entries WHERE disk_id=? AND is_dir=1 "
-                       "AND parent_id IS NOT NULL AND (name GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]*' "
-                       "OR name GLOB '[12][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*') "
-                       "ORDER BY length(path)", (disk_id,)).fetchall()
+    team = get_team(con)
+    nrx = number_rx(team)
+    pd = project_dater(con)
+    globs = ["[0-9][0-9][0-9][0-9][0-9][0-9]*", "[12][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*"]
+    if nrx:
+        pre = "".join(f"[{c.upper()}{c.lower()}]" for c in (team.get("num_prefix") or ""))
+        globs.append(pre + "[0-9][0-9][0-9]*")
+    rows = con.execute("SELECT name, path, size, desc_files, mtime FROM entries WHERE disk_id=? AND is_dir=1 "
+                       "AND parent_id IS NOT NULL AND (" + " OR ".join("name GLOB ?" for _ in globs) + ") "
+                       "ORDER BY length(path)", (disk_id, *globs)).fetchall()
+    def pdate(r):
+        # projectnummer: geen datum in de naam, dan de datum van de map zelf
+        d = pd(r["name"])
+        if d is None and nrx and nrx.match(r["name"]) and r["mtime"]:
+            d = datetime.date.fromtimestamp(r["mtime"]).isoformat()
+        return d
+
     found, kept = {}, []
     for r in rows:
+        if not (DATE_START.match(r["name"]) or (nrx and nrx.match(r["name"]))):
+            continue                      # begint met cijfers, maar niet zoals een project
         if any(r["path"].startswith(k + "/") for k in kept):
             continue                      # submap van een project: niet apart volgen
         kept.append(r["path"])
@@ -888,17 +953,21 @@ def scan_projects(con, disk_id, ts=None):
         if old is None:
             con.execute("INSERT INTO projects(name,name_lc,pdate,disk_id,path,present,first_seen,last_seen,size,files)"
                         " VALUES (?,?,?,?,?,1,?,?,?,?)",
-                        (r["name"], key, project_date(r["name"]), disk_id, r["path"], ts, ts, r["size"], r["desc_files"]))
-            con.execute("INSERT INTO project_events(name_lc,disk_id,disk_name,ts,kind,size) VALUES (?,?,?,?,?,?)",
-                        (key, disk_id, disk_name, ts, "gezien", r["size"]))
+                        (r["name"], key, pdate(r), disk_id, r["path"], ts, ts, r["size"], r["desc_files"]))
+            if not quiet:
+                con.execute("INSERT INTO project_events(name_lc,disk_id,disk_name,ts,kind,size) VALUES (?,?,?,?,?,?)",
+                            (key, disk_id, disk_name, ts, "gezien", r["size"]))
         else:
-            if not old["present"]:
+            if not old["present"] and not quiet:
                 con.execute("INSERT INTO project_events(name_lc,disk_id,disk_name,ts,kind,size) VALUES (?,?,?,?,?,?)",
                             (key, disk_id, disk_name, ts, "terug", r["size"]))
             con.execute("UPDATE projects SET name=?, pdate=?, path=?, present=1, last_seen=?, gone_at=NULL, size=?, files=? "
-                        "WHERE id=?", (r["name"], project_date(r["name"]), r["path"], ts, r["size"], r["desc_files"], old["id"]))
+                        "WHERE id=?", (r["name"], pdate(r), r["path"], ts, r["size"], r["desc_files"], old["id"]))
     for key, old in existing.items():
-        if key not in found and old["present"]:
+        if key not in found and quiet:
+            # door een andere instelling geen project meer: weghalen, niet als "weg" tonen
+            con.execute("DELETE FROM projects WHERE id=?", (old["id"],))
+        elif key not in found and old["present"]:
             con.execute("UPDATE projects SET present=0, gone_at=? WHERE id=?", (ts, old["id"]))
             con.execute("INSERT INTO project_events(name_lc,disk_id,disk_name,ts,kind,size) VALUES (?,?,?,?,?,?)",
                         (key, disk_id, disk_name, ts, "weg", old["size"]))
@@ -928,8 +997,11 @@ def upgrade(con):
         if not con.execute("SELECT 1 FROM projects WHERE disk_id=? LIMIT 1", (d["id"],)).fetchone():
             scan_projects(con, d["id"], ts=d["last_indexed"])
     # projectdatums (opnieuw) berekenen, bv. na een wijziging van het datumformaat
+    pd, numbers = project_dater(con), number_rx(get_team(con)) is not None
     for p in con.execute("SELECT id, name, pdate FROM projects").fetchall():
-        d = project_date(p["name"])
+        d = pd(p["name"])
+        if d is None and p["pdate"] and numbers:
+            continue                      # projectnummer: datum van de map blijft staan
         if d != p["pdate"]:
             con.execute("UPDATE projects SET pdate=? WHERE id=?", (d, p["id"]))
     con.execute("DELETE FROM changed_keys WHERE disk_id NOT IN (SELECT id FROM disks)")

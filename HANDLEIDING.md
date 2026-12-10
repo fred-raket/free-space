@@ -81,9 +81,10 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 - **Spatiebalk:** grote voorvertoning zoals in de Finder. Blader met de pijltjes.
 
 **Kopiëren** (knoppen rechts, rechtsklik, slepen, of Cmd+C en Cmd+V)
-- **Nieuw project…:** maakt een projectmap met de datum van de opnames (bv. `260927_Klant`) en je eigen mapindeling, en kopieert de bestanden in de juiste map.
+- **Nieuw project…:** maakt een projectmap met de datum van de opnames (bv. `260927_Klant`) of met een projectnummer dat je zelf invult (bv. `26123_Klant`, zie Projectmappen), en je eigen mapindeling, en kopieert de bestanden in de juiste map.
 - **Toevoegen aan bestaand project…:** kies een project uit de catalogus.
 - **Plaats kiezen…:** kopieer naar een map naar keuze.
+- **Submap per camera:** zet bij de instellingen, stap Projectmappen, onder "Bestanden van de kaart komen in" het vakje **met een submap per camera** aan. Elk bestand komt dan in een map met de naam van de camera waarmee het gemaakt is, bv. `02_MEDIA/Canon EOS R6 Mark III`. Free Space leest de camera uit het bestand zelf (foto's, Canon-, Nikon-, DJI- en Sony-video, RED-clips per cameraletter), niet uit de kaart, want een kaart zit niet altijd in dezelfde camera. Twee camera's van hetzelfde model krijgen het einde van hun serienummer erbij. Is de camera niet te lezen, dan komt het bestand in een map met de naam van de kaart. Dit werkt bij Nieuw project en bij Toevoegen aan bestaand project.
 - Eigen bestemmingen, zoals "Vakantiefoto's", met een submap per opnamedag.
 - **Backup op een tweede schijf:** vink dit aan bij Nieuw project of Toevoegen aan project en kies de schijf. Eerst gaat alles naar het project, daarna in dezelfde mappen naar de backup-schijf, vanaf de eerste kopie. De kaart mag er dan al uit. De backup wordt ook gecontroleerd.
 
@@ -123,6 +124,10 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 
 Free Space herkent projectmappen aan de datum vooraan: `260927_Klant`, `20260927_Klant` en `2026-09-27 Klant` werken allemaal.
 
+Werken jullie met projectnummers (bv. `26123_Klant` of `P0042 Klant`)? Kies dan bij de instellingen "Een projectmap begint met: Een projectnummer", of klik op **Toon een bestaande projectmap…** en kies er een in Finder. Free Space leest dan zelf hoe de naam opgebouwd is (nummer of datum, en het teken ertussen) en neemt de mappen erin over. Je ziet wat het begrepen heeft en kan het nog aanpassen. Daarna:
+- vul je bij **Nieuw project** het projectnummer zelf in, met de naam in een apart veld;
+- herkent de catalogus alle mappen die zo beginnen als project. Als datum telt dan de datum van de map. Mappen met een datum vooraan blijven ook projecten.
+
 - **Tabblad Projecten:** alle projecten, gesorteerd op projectdatum (nieuwste bovenaan), laatst gewijzigd, grootte of naam.
 - **Rechts bij een project:**
   - **Tijdlijn:** wanneer het project op welke schijf verscheen, verhuisde of verdween.
@@ -158,7 +163,9 @@ Op de startpagina:
 - **Nieuw beginnen:** je naam en die van je Mac, alleen op deze Mac of met een team, hoe je projectmappen heten (bv. `261202_klant_project`) en welke mappen erin komen. De mappen kan je ook laten overnemen uit een bestaand project.
 - **Aansluiten bij een team:** de app zoekt Home Assistant of de server op het netwerk. Je kan ook het adres invullen of de uitnodigingslink van een collega gebruiken. Je neemt dan de instellingen van het team over.
 
-Later aanpassen: menu **Free Space › Teaminstellingen** (Cmd + ,), of onderaan de webpagina op **Instellingen**. Opnieuw beginnen kan via **Free Space › Welkomstscherm opnieuw tonen**.
+Later aanpassen: menu **Free Space › Teaminstellingen** (Cmd + ,; bij een catalogus die alleen op je Mac staat heet het **Projectinstellingen**), of onderaan de webpagina op **Instellingen**. Opnieuw beginnen kan via **Free Space › Welkomstscherm opnieuw tonen**.
+
+**Huisstijl.** Bij de instellingen (en in het welkomstscherm) kies je de kleur van je catalogus: knoppen, selectie en balken krijgen die kleur. Kies "Kleur van Free Space" of "Eigen kleur". Een eigen kleur typ je als kleurcode (bv. `#FF6A00`), of klik op het kleurvakje: in het kleurvenster neem je met het pipet een kleur van je scherm, bv. uit je logo of website die je even openzet. Daaronder kies je de kleur van de letters op die kleur, bv. op de knoppen: automatisch, wit, zwart of een eigen kleur. Het logo en de voortgangsbalk van het kopieervenster veranderen niet.
 
 **Teaminstellingen** staan in de catalogus zelf, dus op Home Assistant of de server. Verandert iemand de mapstructuur, dan krijgt iedereen die automatisch.
 
@@ -192,7 +199,7 @@ In het menu van Free Space (menubalk):
 - **Melding op je telefoon:** naar welke telefoon Home Assistant de melding stuurt.
 - **Logboek tonen** (menu Free Space): handig als er iets niet lukt.
 
-**Bijwerken:** Free Space kijkt elke dag of er een nieuwe versie op GitHub staat en vraagt dan of je wil bijwerken. Zelf kijken kan via **Free Space › Zoeken naar updates**. Je catalogi en instellingen blijven staan. De Home Assistant-add-on werk je bij via Home Assistant zelf (Instellingen › Add-ons).
+**Bijwerken:** Free Space kijkt bij het openen en elke dag of er een nieuwe versie op GitHub staat. Is die er, dan zie je een melding aan het venster (niet tijdens een kopie of indexering). Kies je **Later**, dan komt ze pas na 3 dagen terug, daarna om de 7 dagen. **Deze versie overslaan** laat ze helemaal weg. In het menu staat intussen **Free Space › Bijwerken naar …**, daar kan je altijd bijwerken. Zelf kijken kan via **Free Space › Zoeken naar updates**. Je catalogi en instellingen blijven staan. De Home Assistant-add-on werk je bij via Home Assistant zelf (Instellingen › Add-ons).
 
 ## 11. Veelgestelde vragen
 

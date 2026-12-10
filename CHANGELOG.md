@@ -7,6 +7,24 @@
   - Schijven die al in de catalogus staan, krijgen hun ID vanzelf de eerste keer dat ze aangesloten worden.
   - Staat er al een andere schijf met dezelfde naam in de catalogus, dan voegt de app ze vanzelf apart toe als "Naam (2)", zonder iets te vragen. Een melding geeft de tip om elke schijf een eigen naam en een label te geven.
 - De naam "Naam (2)" blijft nu staan bij elke nieuwe indexering, in plaats van te verspringen naar "(3)" en terug.
+- **Projectnummers in plaats van een datum.** Bij de instellingen kies je of een projectmap begint met een datum of met een projectnummer (bv. `26123_Klant` of `P0042 Klant`). Bij Nieuw project vul je dan het nummer zelf in, met de naam in een apart veld.
+  - **Waarom:** niet iedereen zet een datum vooraan. Projecten met een nummer werden niet herkend in de catalogus (alleen mappen die met 6 cijfers of een datum begonnen).
+  - **Toon een bestaande projectmap…** (Finder in de app, de mapkiezer in Chrome of Edge): Free Space leest de opbouw van de naam en de mappen erin, en toont wat het begrepen heeft voor je bewaart.
+  - De catalogus herkent daarna alle mappen met zo'n nummer als project, op elke schijf. Mappen met een datum vooraan blijven ook projecten.
+- **Eigen kleur (huisstijl).** Nieuwe stap Huisstijl in het welkomstscherm en bij de instellingen: de kleur van Free Space of een eigen kleur voor knoppen, selectie en balken. Een eigen kleur typ je als kleurcode (bv. #FF6A00) of neem je met het pipet in het kleurvenster van je scherm, bv. uit je logo. Je ziet ze meteen; Sluiten zonder bewaren zet de oude terug. De kleur staat in de catalogus, dus in een team ziet iedereen dezelfde. Het Free Space-logo en de voortgangsbalk van het kopieervenster blijven zoals ze zijn.
+  - De letters op die kleur (bv. op de knoppen) kies je ook: automatisch wit of zwart, wit, zwart of een eigen kleur.
+  - Een te donkere kleur wordt lichter gemaakt, zodat tekst en randen leesbaar blijven.
+- **Submap per camera.** Bij de instellingen, stap Projectmappen, zet je per soort project "met een submap per camera" aan. Bij het kopiëren naar een project komt elk bestand dan in een map met de naam van zijn camera, bv. `02_MEDIA/Canon EOS R6 Mark III`.
+  - **Waarom:** gevraagd door een nieuwe gebruiker: met meerdere camera's op een opname wil je de beelden per camera.
+  - De camera komt uit het bestand zelf (model en serienummer), niet uit de kaart, want een kaart zit niet altijd in dezelfde camera. Foto's en video van dezelfde camera komen in dezelfde map.
+  - Twee camera's van hetzelfde model krijgen het einde van hun serienummer erbij (bv. `Sony ILME-FX3 4821`). Onleesbaar: de naam van de kaart.
+- **"Plaats kiezen" bij Nieuw project liep soms vast** (draaiend bolletje, Stop forceren nodig). Het Finder-venster opent nu als blad aan het venster, en begint alleen in de vorige map als die schijf aangesloten is.
+- **"Aangesloten" gaat nu op de ID van de schijf, niet op de naam.** Een andere schijf met dezelfde naam (bv. "Untitled") of een schijf uit een andere catalogus leek aangesloten. Ook uitwerpen, miniaturen en de backup-schijf gebruiken nu de juiste schijf.
+- **Een catalogus verwijderen vergeet ook de instellingen van haar schijven.** Zo'n schijf wordt bij het volgende aansluiten opnieuw gevraagd, in plaats van in een andere catalogus op te duiken.
+- **Rustigere melding van een nieuwe versie.** Bij het openen verschijnt ze als blad aan het venster, niet meer als venster vóór alles en niet tijdens een kopie of indexering. Na "Later" komt ze pas na 3 dagen terug, daarna om de 7 dagen. In het menu staat intussen "Bijwerken naar …".
+  - **Waarom:** de melding kwam bij elke start en elke dag terug, en dat werd opdringerig.
+- Bij een catalogus die alleen op je Mac staat, heet het menu "Projectinstellingen" in plaats van "Teaminstellingen".
+- Het Finder-venster om mappen over te nemen uit een bestaand project opent nu als blad aan het venster, zodat de app niet kan vastlopen.
 
 ## 1.1.0
 

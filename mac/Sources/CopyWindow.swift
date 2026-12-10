@@ -43,6 +43,9 @@ final class CopyProgressWindow: NSWindowController {
     /// Gelezen door de kopieer-thread.
     private(set) var stopped = false
 
+    /// Loopt er nu een kopie? (dan geen updatemelding ertussen)
+    static var busy: Bool { all.contains { !$0.finished && $0.window?.isVisible == true } }
+
     static func open(title: String) -> CopyProgressWindow {
         let w = CopyProgressWindow(title: title)
         all.append(w)

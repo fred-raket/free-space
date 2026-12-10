@@ -110,10 +110,19 @@ enum Welcome {
         p.canChooseDirectories = true
         p.canChooseFiles = false
         p.allowsMultipleSelection = false
-        p.message = "Kies een bestaand project. Free Space neemt de mappen erin over, niet de bestanden."
+        p.message = kind == "_project"
+            ? "Kies een bestaand project. Free Space neemt de naam en de mappen erin over, niet de bestanden."
+            : "Kies een bestaand project. Free Space neemt de mappen erin over, niet de bestanden."
         p.prompt = "Overnemen"
-        NSApp.activate(ignoringOtherApps: true)
-        guard p.runModal() == .OK, let root = p.url else { return }
+        // als blad aan het venster: de app blijft reageren (runModal vanuit de pagina kan ze laten vastlopen)
+        guard let win = w.window else { return }
+        p.beginSheetModal(for: win) { r in
+            guard r == .OK, let root = p.url else { return }
+            DispatchQueue.global(qos: .userInitiated).async { readFolders(kind: kind, root: root, w) }
+        }
+    }
+
+    private static func readFolders(kind: String, root: URL, _ w: MainWindowController) {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey]
         func subdirs(_ u: URL) -> [String] {
@@ -131,7 +140,8 @@ enum Welcome {
             let kids = subdirs(root.appendingPathComponent(a)).filter { !specific($0) }
             if kids.count <= 8 { out.append(contentsOf: kids.map { a + "/" + $0 }) }
         }
-        w.runJS("if(window.obPickResult) obPickResult(\(json(["kind": kind, "name": root.lastPathComponent, "folders": out])));")
+        let js = "if(window.obPickResult) obPickResult(\(json(["kind": kind, "name": root.lastPathComponent, "folders": out])));"
+        DispatchQueue.main.async { w.runJS(js) }
     }
 
     // MARK: klaar

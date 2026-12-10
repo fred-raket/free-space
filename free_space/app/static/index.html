@@ -16,7 +16,7 @@
 :root{
   --bg:#161618; --panel:#1c1c1f; --panel2:#232326; --line:#2c2c30; --line2:#3a3a3e;
   --text:#ececee; --muted:#8e8e93; --dim:#636366;
-  --accent:#2ECDD8; --accent-d:#17616a; --ok:#3ecf8e; --warn:#f26d5b; --blue:#5aa9ff;
+  --accent:#2ECDD8; --accent-d:#17616a; --on-accent:#062a2e; --accent-soft:rgba(46,205,216,.12); --accent-faint:rgba(46,205,216,.06); --ok:#3ecf8e; --warn:#f26d5b; --blue:#5aa9ff;
   --r:10px; --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 *{box-sizing:border-box}
@@ -42,7 +42,7 @@ body.side-off .logo{width:auto}
 .chip.on{background:var(--accent-d);border-color:var(--accent);color:var(--accent)}
 .btn{border:1px solid var(--line2);background:var(--panel2);border-radius:8px;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{border-color:var(--dim)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#062a2e;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .btn.danger{color:var(--warn)}
 .spacer{flex:1}
 
@@ -90,9 +90,9 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!impor
 .row .chev{color:var(--dim)}
 .ic{width:18px;height:18px;flex:none;display:grid;place-items:center}
 .row.pend{cursor:default}
-.row .newtag{flex:none;margin-left:6px;font-size:10px;font-weight:600;color:#0b1d20;background:var(--accent);border-radius:4px;padding:1px 5px}
-.col.dropon{outline:2px solid var(--accent);outline-offset:-3px;background:rgba(46,205,216,.06)}
-.row.dropon,.disk.dropon{outline:2px solid var(--accent);outline-offset:-2px;background:rgba(46,205,216,.12)}
+.row .newtag{flex:none;margin-left:6px;font-size:10px;font-weight:600;color:var(--on-accent);background:var(--accent);border-radius:4px;padding:1px 5px}
+.col.dropon{outline:2px solid var(--accent);outline-offset:-3px;background:var(--accent-faint)}
+.row.dropon,.disk.dropon{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 label.bkon{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--muted);text-transform:none;letter-spacing:0;font-size:13px}
 label.bkon input{accent-color:var(--accent);margin:0}
 /* beeldje als icoon in de lijst, zoals in Finder; tot het geladen is blijft het gewone icoontje staan */
@@ -235,6 +235,12 @@ footer{grid-column:1/4;border-top:1px solid var(--line);background:var(--panel);
 .ob-found button:hover{border-color:var(--accent)}
 .ob-found small{display:block;color:var(--muted);font-family:var(--mono);font-size:11.5px}
 .ob-sum{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ob-swatches{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;align-items:center}
+.ob-swatches label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;cursor:pointer}
+.ob-swatches input[type=color]{width:34px;height:34px;border:0;padding:0;background:none;cursor:pointer}
+.ob-prev{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.ob-prev .bar{width:120px}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
 .ob-sum div{display:flex;gap:14px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .ob-sum div:last-child{border-bottom:0}
 .ob-sum span{color:var(--muted);width:150px;flex:none}
@@ -539,7 +545,9 @@ function fmtIso(d){ if(!d) return '–'; const [y,m,dd] = d.split('-'); return `
 function fmtDur(s){ if(s==null) return '–'; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); }
 function ago(t){ if(!t) return 'nooit'; const d=(Date.now()/1000-t)/86400; if(d<1) return 'vandaag'; if(d<2) return 'gisteren'; if(d<60) return Math.floor(d)+' dagen geleden'; return fmtDate(t); }
 const KIND = k => k === 'ssd' ? 'SSD' : k === 'hdd' ? 'HDD' : k === 'intern' ? 'Mac' : k === 'kaart' ? 'Kaart' : '';
-const isProject = name => /^(\d{6}|(19|20)\d{2}-\d{2}-\d{2})/.test(name || '');
+// projectmap: begint met een datum, of met een projectnummer als dat zo ingesteld is
+const isProject = name => /^(\d{6}|(19|20)\d{2}-\d{2}-\d{2})/.test(name || '') ||
+  (teamVal('proj_name') === 'number' && new RegExp('^' + (teamVal('num_prefix') || '').replace(/[^A-Za-z]/g, '') + '\\d' + (teamVal('num_len') ? `{${teamVal('num_len')}}` : '{3,10}') + '(?!\\d)', 'i').test(name || ''));
 
 const ICONS = {
   folder:'<svg width="17" height="17" viewBox="0 0 24 24" fill="#5aa9ff"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>',
@@ -659,7 +667,7 @@ async function loadDisks(){
   // in de Mac-app: een kaart alleen tonen als ze erin zit; in de browser: tot een uur na het inlezen
   const cardVisible = d => inMacApp() ? (window.__scMounted || []).includes(d.name) : ((now - (d.last_indexed || 0)) < 3600 || (S.disk && S.disk.id === d.id));
   // schijven die nu aan deze Mac hangen staan bovenaan (kaarten hebben hun eigen groep)
-  const online = d => d.kind !== 'kaart' && d.kind !== 'intern' && (diskMounted(d.name) || !!presentMac(d) || d.online);
+  const online = d => d.kind !== 'kaart' && d.kind !== 'intern' && (diskOn(d) || !!presentMac(d) || d.online);
   const on = S.disks.filter(online);
   if(on.length) html += `<div class="side-h grp"><span>Aangesloten</span><span>${on.length}</span></div>` + on.map(diskCard).join('');
   for(const [k, label] of groups){
@@ -699,8 +707,8 @@ function thumbClass(name){
   return t && (t.state === 'run' || t.state === 'wait') ? 'tb run' : t && t.state === 'done' ? 'tb done' : 'tb';
 }
 function thumbBtn(d){
-  return inMacApp() && d.kind !== 'intern' && d.kind !== 'kaart' && diskMounted(d.name)
-    ? `<button class="${thumbClass(d.name)}" data-tn="${esc(d.name)}" title="Miniaturen maken voor ${esc(d.name)}">${thumbLabel(d.name)}</button>` : '';
+  return inMacApp() && d.kind !== 'intern' && d.kind !== 'kaart' && diskOn(d)
+    ? `<button class="${thumbClass(mountName(d))}" data-tn="${esc(mountName(d))}" title="Miniaturen maken voor ${esc(d.name)}">${thumbLabel(mountName(d))}</button>` : '';
 }
 function thumbClick(name){ appPost({cmd: 'thumbs', name}); }
 // de app meldt voortgang: knoppen bijwerken zonder de hele zijbalk opnieuw te laden
@@ -710,13 +718,13 @@ window.thumbState = () => {
   if(big) big.textContent = thumbLabel(big.dataset.tn, true);
 };
 function ejectBtn(d){
-  return inMacApp() && d.kind !== 'intern' && diskMounted(d.name) ? `<button class="ej" data-ej="${esc(d.name)}" title="${esc(d.name)} uitwerpen">${EJECT}</button>` : '';
+  return inMacApp() && d.kind !== 'intern' && diskOn(d) ? `<button class="ej" data-ej="${esc(mountName(d))}" title="${esc(d.name)} uitwerpen">${EJECT}</button>` : '';
 }
 // in de browser: de Mac-app meldt welke schijf aan welke Mac hangt
 // aan welke andere Mac hangt deze schijf? (in de app: niet deze Mac zelf, en ook als de catalogus een kopie op de Mac is)
 const presentMac = d => {
   if(!inMacApp()) return d.online_mac || null;
-  if(diskMounted(d.name)) return null;
+  if(diskOn(d)) return null;
   const me = (window.__scPrefs || {}).mac;
   return (window.__scOthers || {})[d.name] || (d.online_mac && d.online_mac !== me ? d.online_mac : null) || null;
 };
@@ -892,6 +900,15 @@ async function openDisk(id, keepInspector){
 const inMacApp = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app && window.__scApp);
 const appPost = msg => window.webkit.messageHandlers.app.postMessage(msg);
 const diskMounted = name => (window.__scMounted || []).includes(name);
+// Hangt deze schijf uit de catalogus aan deze Mac? Op haar ID als die gekend is (twee schijven met
+// dezelfde naam, of een schijf uit een andere catalogus), anders op naam zoals vroeger.
+const diskOn = d => {
+  const ids = window.__scMountedIds;
+  if(ids && d && /^vol:/.test(d.uuid || '')) return d.uuid in ids;
+  return !!d && diskMounted(d.name);
+};
+// naam waaronder de schijf nu aan de Mac hangt ("Extreme Pro" voor "Extreme Pro (2)" in de catalogus)
+const mountName = d => (window.__scMountedIds || {})[d.uuid] || d.name;
 
 function showSelection(items, title){
   S.selItems = items;
@@ -1005,11 +1022,11 @@ const yymmdd = t => { const d = new Date(t * 1000); return String(d.getFullYear(
 function bkSelect(){
   if(!inMacApp()) return '';
   const src = S.selDisk || (S.disk && S.disk.name);
-  const opts = S.disks.filter(d => diskMounted(d.name) && d.kind !== 'kaart' && d.name !== src);
+  const opts = S.disks.filter(d => diskOn(d) && d.kind !== 'kaart' && d.name !== src);
   if(!opts.length) return '';
   const cur = localStorage.getItem('bkDisk') || '';
   return `<label class="bkon"><input type="checkbox" id="bkon" onchange="$('#bkbox').hidden = !this.checked"> Ook een backup op een tweede schijf</label>
-    <div id="bkbox" hidden><select id="bkd">${opts.map(d => `<option value="${esc(d.name)}" ${d.name === cur ? 'selected' : ''}>${esc(d.name)}${d.kind ? ' · ' + KIND(d.kind) : ''}</option>`).join('')}</select>
+    <div id="bkbox" hidden><select id="bkd">${opts.map(d => `<option value="${esc(mountName(d))}" ${mountName(d) === cur ? 'selected' : ''}>${esc(d.name)}${d.kind ? ' · ' + KIND(d.kind) : ''}</option>`).join('')}</select>
     <p style="color:var(--dim);font-size:12px;margin:4px 0 0">Eerst naar het project, daarna in dezelfde mappen op de backup-schijf, ook gecontroleerd. De kaart mag eruit zodra de eerste kopie klaar is.</p></div>`;
 }
 function bkVal(main){
@@ -1037,7 +1054,7 @@ async function selToProject(){
       const p = places[+r.dataset.k];
       const bk = bkVal(p.disk);
       closeModal();
-      appPost(selPayload(Object.assign({type: 'project', disk: p.disk, path: p.path, name: p.name}, bk)));
+      appPost(selPayload(Object.assign({type: 'project', disk: p.disk, path: p.path, name: p.name}, camMedia(), bk)));
     });
   };
   $('#cpq').oninput = draw;
@@ -1049,17 +1066,23 @@ function selNewProject(){
   const ts = S.selItems.map(x => x.mtime).filter(Boolean);
   const dfmt = teamVal('date_format'), sep = teamVal('sep');
   const day = fmtProjDate(ts.length ? Math.min(...ts) : Date.now() / 1000, dfmt);
+  // projectnummer in plaats van datum: het nummer vul je zelf in
+  const numSet = {num_prefix: teamVal('num_prefix') || '', num_len: teamVal('num_len') || 0};
+  const byNum = teamVal('proj_name') === 'number';
   const tpls = teamVal('templates') || TEAM_DEF.templates;
   const kinds = tplKeys(tpls).filter(k => !tpls[k].off);
   let ptype = localStorage.getItem('ptype') || kinds[0] || 'los';
   if(ptype !== 'los' && !kinds.includes(ptype)) ptype = kinds[0] || 'los';
   modal(`<h2>Nieuw project</h2>
-    <label>Datum en naam</label>
+    ${byNum ? `<label>Projectnummer en naam</label>
+    <div style="display:flex;gap:8px"><input type="text" id="npd" value="${esc(numSet.num_prefix)}" placeholder="${esc(numSet.num_prefix + numSample(numSet.num_len))}" style="width:${numSet.num_len > 6 ? 130 : 100}px;font-family:var(--mono)"><input type="text" id="npn" placeholder="projectnaam" style="flex:1"></div>
+    <div style="margin-top:6px;font-size:12px;color:var(--dim)">Het projectnummer is ${esc(numDesc(numSet))}, bv. ${esc(numSet.num_prefix + numSample(numSet.num_len))}.</div>`
+    : `<label>Datum en naam</label>
     <div style="display:flex;gap:8px"><input type="text" id="npd" value="${day}" style="width:${dfmt === 'yymmdd' ? 90 : 120}px;font-family:var(--mono)"><input type="text" id="npn" placeholder="projectnaam" style="flex:1"></div>
     <div style="display:flex;gap:6px;margin-top:6px;font-size:12px;color:var(--dim);align-items:center">
       <button class="btn" style="padding:3px 9px" id="npdf">Datum van de bestanden</button>
       <button class="btn" style="padding:3px 9px" id="npdt">Vandaag</button>
-      <span>of typ zelf een datum (${dfmt})</span></div>
+      <span>of typ zelf een datum (${dfmt})</span></div>`}
     <label>Soort</label>
     <div class="kbtn">${kinds.map(k => `<button data-t="${esc(k)}">${esc(tplLabel(k, tpls[k]))}</button>`).join('')}<button data-t="los">Los</button></div>
     ${bkSelect()}
@@ -1069,20 +1092,28 @@ function selNewProject(){
   const paint = () => document.querySelectorAll('.kbtn button').forEach(b => b.classList.toggle('on', b.dataset.t === ptype));
   paint();
   document.querySelectorAll('.kbtn button').forEach(b => b.onclick = () => { ptype = b.dataset.t; paint(); });
-  $('#npdf').onclick = () => { $('#npd').value = day; };
-  $('#npdt').onclick = () => { $('#npd').value = fmtProjDate(Date.now() / 1000, dfmt); };
-  $('#npn').focus();
+  if(!byNum){
+    $('#npdf').onclick = () => { $('#npd').value = day; };
+    $('#npdt').onclick = () => { $('#npd').value = fmtProjDate(Date.now() / 1000, dfmt); };
+    $('#npn').focus();
+  } else {
+    const i = $('#npd'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  }
   $('#npn').onkeydown = e => { if(e.key === 'Enter') $('#npgo').click(); };
   $('#npgo').onclick = () => {
-    const d = $('#npd').value.trim(), n = $('#npn').value.trim().replace(/[\/:]/g, '-');
-    if(!DATE_RX[dfmt].test(d)){ $('#nperr').textContent = `De datum moet zo geschreven zijn: ${dfmt}.`; return; }
+    let d = $('#npd').value.trim();
+    const n = $('#npn').value.trim().replace(/[\/:]/g, '-');
+    if(byNum){
+      if(numSet.num_prefix && /^\d+$/.test(d)) d = numSet.num_prefix + d;      // letters vergeten: zelf aanvullen
+      if(!numberRx(numSet).test(d)){ $('#nperr').textContent = `Het projectnummer is ${numDesc(numSet)}, bv. ${numSet.num_prefix + numSample(numSet.num_len)}.`; return; }
+    } else if(!DATE_RX[dfmt].test(d)){ $('#nperr').textContent = `De datum moet zo geschreven zijn: ${dfmt}.`; return; }
     if(!n){ $('#nperr').textContent = 'Geef het project een naam.'; return; }
     localStorage.setItem('ptype', ptype);
     const bk = bkVal();
     closeModal();
     // de mappen meesturen: zo kent de app ook eigen soorten
     const t = ptype === 'los' ? {folders: [], media: ''} : tpls[ptype];
-    const extra = (S.team && S.team.configured && t) ? {folders: t.folders || [], media: t.media || ''} : {};
+    const extra = (S.team && S.team.configured && t) ? {folders: t.folders || [], media: t.media || '', perCamera: !!t.per_camera} : {};
     appPost(selPayload(Object.assign({type: 'new', pick: true, folder: d + sep + n, ptype}, extra, bk)));
   };
 }
@@ -1708,7 +1739,7 @@ function diskInspector(d){
       <dt>Bestanden</dt><dd>${num(d.file_count)}</dd>
       <dt>Geïndexeerd</dt><dd>${fmtDateTime(d.last_indexed)}<br><span style="color:var(--muted)">door ${esc(d.indexed_by||'?')}</span></dd>
     </dl>
-    ${!intern && inMacApp() && diskMounted(d.name) ? `<button class="btn wide" id="thumbBig" data-tn="${esc(d.name)}" onclick="thumbClick(this.dataset.tn)">${thumbLabel(d.name, true)}</button>` : ''}
+    ${!intern && inMacApp() && diskOn(d) ? `<button class="btn wide" id="thumbBig" data-tn="${esc(mountName(d))}" onclick="thumbClick(this.dataset.tn)">${thumbLabel(mountName(d), true)}</button>` : ''}
     ${intern ? `<div class="sect">Mappen</div>
       ${fl.map((f, i) => `<div class="pres"><div class="t"><b>${esc(f.label || f.name)}</b><small>${esc(f.name)}</small></div><button class="btn rw" onclick="removeMacFolder(${d.id},${i})" title="Niet meer indexeren">Weghalen</button></div>`).join('')}
       <button class="btn wide rw" onclick="addMacFolder(${d.id})">Map toevoegen</button>
@@ -2426,7 +2457,7 @@ function renderTree(el, node, withStatus){
 }
 
 // ---------------------------------------------------------------- zoeken (alleen op naam)
-// Projectnaam = de bovenste map in het pad die met zes cijfers begint (de map zelf telt mee).
+// Projectnaam = de bovenste map in het pad die een project is (de map zelf telt mee).
 function projectOf(e){
   const parts = e.path.split('/').filter(Boolean);
   if(!e.is_dir) parts.pop();
@@ -3419,31 +3450,85 @@ document.addEventListener('keydown', async ev => {
 // ---------------------------------------------------------------- teaminstellingen en welkomstscherm
 // Teaminstellingen staan in de catalogus zelf (Home Assistant, server of deze Mac) en gelden voor iedereen die erop werkt.
 S.team = null;
+// Huisstijl: de hoofdkleur van deze catalogus (leeg = standaard van Free Space)
+const ACCENT_DEF = '#2ECDD8';
+// hex: hoofdkleur; text: kleur van de letters op die kleur (leeg = automatisch wit of zwart)
+function applyAccent(hex, text){
+  const st = document.documentElement.style;
+  if(!/^#[0-9a-f]{6}$/i.test(hex || '')){
+    ['--accent', '--accent-d', '--on-accent', '--accent-soft', '--accent-faint'].forEach(v => st.removeProperty(v));
+    return;
+  }
+  let [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const lum = (r, g, b) => [r, g, b].map(c => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); })
+    .reduce((a, c, i) => a + c * [.2126, .7152, .0722][i], 0);
+  // te donker voor tekst en randen op de donkere achtergrond: lichter maken tot het leesbaar is
+  for(let k = 0; k < 20 && lum(r, g, b) < .18; k++){ r += (255 - r) * .12; g += (255 - g) * .12; b += (255 - b) * .12; }
+  const bg = [0x16, 0x16, 0x18], mix = (a, t) => Math.round(bg[a] + ([r, g, b][a] - bg[a]) * t);
+  const hx = n => Math.round(n).toString(16).padStart(2, '0');
+  st.setProperty('--accent', '#' + hx(r) + hx(g) + hx(b));
+  st.setProperty('--accent-d', `rgb(${mix(0, .38)},${mix(1, .38)},${mix(2, .38)})`);
+  st.setProperty('--on-accent', /^#[0-9a-f]{6}$/i.test(text || '') ? text : lum(r, g, b) > .35 ? '#0b1416' : '#ffffff');
+  st.setProperty('--accent-soft', `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},.12)`);
+  st.setProperty('--accent-faint', `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},.06)`);
+}
 async function loadTeam(){
   const had = !!(S.team && S.team.share_macs);
   try{ S.team = await api('/api/team'); }catch(e){ S.team = null; }
+  applyAccent(S.team && S.team.accent, S.team && S.team.accent_text);
   if(!!(S.team && S.team.share_macs) !== had) loadDisks();
   if(S.team && S.team.configured && inAppShell()) appPost({cmd: 'team', team: S.team});
   return S.team;
 }
-const TEAM_DEF = {date_format: 'yymmdd', sep: '_', keep_years: 0, templates: {
+const TEAM_DEF = {date_format: 'yymmdd', sep: '_', keep_years: 0, proj_name: 'date', num_prefix: '', num_len: 0, templates: {
   video: {folders: ['00_RENDER', '01_PROJECT', '02_MEDIA', '03_MUSIC', '04_ASSETS'], media: '02_MEDIA'},
   foto: {folders: ['00_FOTO_EXPORTS', '01_LR_CATALOG', '02_RAW_FOTOS'], media: '02_RAW_FOTOS'}}};
 const teamVal = k => (S.team && S.team[k] != null) ? S.team[k] : TEAM_DEF[k];
+// Bestaand project: in welke mediamap komen de bestanden, en welke krijgen een submap per camera?
+// De app kiest de eerste mediamap die in het project bestaat.
+function camMedia(){
+  const tp = Object.values(teamVal('templates') || {}).filter(t => t && !t.off && t.media);
+  return {medias: tp.map(t => t.media), camMedias: tp.filter(t => t.per_camera).map(t => t.media)};
+}
 // soorten projecten: video en foto vooraan, daarna eigen soorten; "off" = niet gebruiken
 const TPL_NAMES = {video: 'Video', foto: 'Foto'};
 const tplLabel = (k, t) => (t && t.label) || TPL_NAMES[k] || k;
 const tplKeys = tpl => ['video', 'foto'].filter(k => tpl[k]).concat(Object.keys(tpl).filter(k => k !== 'video' && k !== 'foto' && k !== 'los'));
 const DATE_FMTS = [['yymmdd', 'yymmdd'], ['yyyymmdd', 'yyyymmdd'], ['yyyy-mm-dd', 'yyyy-mm-dd']];
-const SEPS = [['_', 'Liggend streepje  _'], [' ', 'Spatie'], [' - ', 'Streepje  -']];
+const SEPS = [['_', 'Liggend streepje  _'], [' ', 'Spatie'], [' - ', 'Streepje  -'], ['-', 'Streepje zonder spaties']];
+const PROJ_KINDS = [['date', 'Een datum'], ['number', 'Een projectnummer']];
 function fmtProjDate(t, fmt){
   const d = new Date(t * 1000), y = String(d.getFullYear()), m = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
   return fmt === 'yyyymmdd' ? y + m + dd : fmt === 'yyyy-mm-dd' ? `${y}-${m}-${dd}` : y.slice(2) + m + dd;
 }
 const DATE_RX = {'yymmdd': /^\d{6}$/, 'yyyymmdd': /^(19|20)\d{6}$/, 'yyyy-mm-dd': /^(19|20)\d{2}-\d{2}-\d{2}$/};
-function exampleName(fmt, sep){
-  const nm = sep === '_' ? 'klant_project' : sep === ' - ' ? 'Klant - Project' : 'Klant Project';
-  return fmtProjDate(Date.now() / 1000, fmt) + sep + nm;
+// voorbeeld van een projectnummer met het juiste aantal cijfers
+const numSample = n => '2612345678'.slice(0, n || 5);
+// o: instellingen (date_format, sep, proj_name, num_prefix, num_len)
+function exampleName(o){
+  const sep = o.sep || '_';
+  const nm = sep === '_' ? 'klant_project' : sep === ' - ' ? 'Klant - Project' : sep === '-' ? 'klant-project' : 'Klant Project';
+  const lead = o.proj_name === 'number' ? (o.num_prefix || '') + numSample(o.num_len) : fmtProjDate(Date.now() / 1000, o.date_format || 'yymmdd');
+  return lead + sep + nm;
+}
+// regex voor een projectnummer zoals ingesteld (heel de waarde)
+function numberRx(o){
+  const pre = (o.num_prefix || '').replace(/[^A-Za-z]/g, '');
+  return new RegExp('^' + pre + '\\d' + (o.num_len ? `{${o.num_len}}` : '{3,10}') + '$', 'i');
+}
+const numDesc = o => `${o.num_prefix ? `de letters ${o.num_prefix} en dan ` : ''}${o.num_len ? o.num_len + ' cijfers' : 'een nummer'}`;
+// Uit de naam van een bestaande projectmap afleiden hoe projecten heten
+function learnName(name){
+  const ok = (y, m, d) => { const t = new Date(y, m - 1, d); return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d; };
+  let m, r = null;
+  if((m = name.match(/^((?:19|20)\d{2})-(\d{2})-(\d{2})/)) && ok(+m[1], +m[2], +m[3])) r = {proj_name: 'date', date_format: 'yyyy-mm-dd', len: 10};
+  else if((m = name.match(/^((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/)) && ok(+m[1], +m[2], +m[3])) r = {proj_name: 'date', date_format: 'yyyymmdd', len: 8};
+  else if((m = name.match(/^(\d{2})(\d{2})(\d{2})(?!\d)/)) && ok(2000 + +m[1], +m[2], +m[3])) r = {proj_name: 'date', date_format: 'yymmdd', len: 6, guess: true};
+  else if((m = name.match(/^([A-Za-z]{0,6})(\d{2,10})(?!\d)/))) r = {proj_name: 'number', num_prefix: m[1], num_len: m[2].length, len: m[0].length};
+  if(!r) return null;
+  const rest = name.slice(r.len);
+  r.sep = rest.startsWith(' - ') ? ' - ' : rest[0] === '_' ? '_' : rest[0] === ' ' ? ' ' : rest[0] === '-' ? '-' : null;
+  return r;
 }
 
 const OB_IC = {
@@ -3468,22 +3553,24 @@ function obInit(path, extra){
     mode: 'alone', url: '', teamName: '', offline: true,
     autoIndex: p.autoIndex !== false, autoCard: p.autoCard !== false,
     date_format: t.date_format || 'yymmdd', sep: t.sep || '_', keep_years: t.keep_years || 0, share_macs: !!t.share_macs,
+    proj_name: t.proj_name === 'number' ? 'number' : 'date', num_prefix: t.num_prefix || '', num_len: t.num_len || 0,
+    accent: t.accent || '', accent_text: t.accent_text || '',
     templates: JSON.parse(JSON.stringify(t.templates || TEAM_DEF.templates)),
     probe: null, found: null,
   }, extra || {});
 }
 function obSteps(){
-  if(OB.path === 'edit') return ['names', 'folders', 'macs'];
+  if(OB.path === 'edit') return ['names', 'folders', 'style', 'macs'];
   if(OB.path === 'join') return ['start', 'find', 'who', 'joinSum'];
-  if(!OB.app) return ['start', 'who', 'names', 'folders', 'macs', 'done'];
-  return ['start', 'who', 'where', 'names', 'folders', 'macs', 'personal', 'done'];
+  if(!OB.app) return ['start', 'who', 'names', 'folders', 'style', 'macs', 'done'];
+  return ['start', 'who', 'where', 'names', 'folders', 'style', 'macs', 'personal', 'done'];
 }
 function obShow(path, extra){
   obInit(path || 'new', extra);
   $('#ob').classList.add('show');
   obRender();
 }
-function obClose(){ $('#ob').classList.remove('show'); OB = null; }
+function obClose(){ $('#ob').classList.remove('show'); OB = null; applyAccent(S.team && S.team.accent, S.team && S.team.accent_text); }
 // Sluiten zonder alle stappen: instellingen aanpassen = niets bewaren; eerste keer = zoals "Later instellen"
 function obQuit(){
   if(!OB) return;
@@ -3505,6 +3592,7 @@ async function obNative(){
     // instellingen van het nieuwe team: nu bewaren in de catalogus die net geopend werd
     try{
       S.team = await api('/api/team', {settings: p.pendingTeam, by: p.user || ''});
+      applyAccent(S.team && S.team.accent, S.team && S.team.accent_text);
       appPost({cmd: 'obTeamSaved'});
       window.__scPrefs.pendingTeam = null;
     }catch(e){}
@@ -3589,12 +3677,19 @@ const OB_STEP = {
   },
   names(){
     const chip = (list, cur, key) => list.map(([v, l]) => `<button data-k="${key}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}">${esc(l)}</button>`).join('');
+    const num = OB.proj_name === 'number';
     return `<h2>Hoe heten je projectmappen?</h2>
-      <p class="sub">Een projectmap begint met een datum. Zo herkent Free Space je projecten op elke schijf en sorteert ze op datum.</p>
-      <label class="l">Datum vooraan</label><div class="ob-chips">${chip(DATE_FMTS, OB.date_format, 'date_format')}</div>
-      <label class="l">Tussen datum en naam</label><div class="ob-chips">${chip(SEPS, OB.sep, 'sep')}</div>
-      <div class="ob-ex"><small>Zo ziet een nieuw project eruit</small><span id="obEx">${esc(exampleName(OB.date_format, OB.sep))}</span></div>
-      <p class="sub" style="margin:12px 0 0;font-size:12px">Bestaande mappen met een andere datumnotatie worden ook herkend.</p>` + obNav('Verder');
+      <p class="sub">Zo herkent Free Space je projecten op elke schijf. Het snelst: toon een bestaande projectmap, dan neemt Free Space de naam en de mappen erin over.</p>
+      <button class="btn" id="obShowProj" style="margin-bottom:6px">Toon een bestaande projectmap…</button>
+      <label class="l">Een projectmap begint met</label><div class="ob-chips">${chip(PROJ_KINDS, OB.proj_name, 'proj_name')}</div>
+      ${num ? `<label class="l">Een projectnummer van jullie, als voorbeeld</label>
+        <input type="text" id="obNum" value="${esc((OB.num_prefix || '') + numSample(OB.num_len))}" placeholder="bv. 26123 of P0042" style="max-width:220px;font-family:var(--mono)">
+        <p class="sub" style="margin:6px 0 0;font-size:12px" id="obNumTxt">Een projectnummer is ${esc(numDesc(OB))}. Bij elk nieuw project vul je het nummer zelf in.</p>`
+      : `<label class="l">Datum vooraan</label><div class="ob-chips">${chip(DATE_FMTS, OB.date_format, 'date_format')}</div>`}
+      <label class="l">Tussen ${num ? 'nummer' : 'datum'} en naam</label><div class="ob-chips">${chip(SEPS, OB.sep, 'sep')}</div>
+      <div class="ob-ex"><small>Zo ziet een nieuw project eruit</small><span id="obEx">${esc(exampleName(OB))}</span></div>
+      <div class="ob-msg" id="obMsg"></div>
+      <p class="sub" style="margin:12px 0 0;font-size:12px">Bestaande mappen die met een datum beginnen, worden altijd herkend.</p>` + obNav('Verder');
   },
   folders(){
     const box = k => {
@@ -3608,12 +3703,36 @@ const OB_STEP = {
       if(off) return `<div class="box off">${head}<p class="sub" style="margin:6px 0 0;font-size:12px">Staat uit: deze soort verschijnt niet bij een nieuw project.</p></div>`;
       return `<div class="box">${head}${rows}<button class="ob-add" data-add="${k}">+ map</button>
         <label class="l" style="margin-top:12px">Bestanden van de kaart komen in</label><select data-media="${k}">${opts}</select>
+        <label class="ob-use" style="margin-top:8px"><input type="checkbox" data-cam="${k}" ${t.per_camera ? 'checked' : ''}> met een submap per camera</label>
         ${OB.app ? `<button class="ob-add" style="margin-top:8px" data-pick="${k}">Overnemen uit een bestaand project…</button>` : ''}</div>`;
     };
     return `<h2>Wat zit er in een projectmap?</h2>
       <p class="sub">Deze mappen maakt Free Space aan bij een nieuw project. Een submap typ je met een schuine streep, bv. <code>02_MEDIA/VIDEO</code>.
-      Zet een soort uit als je ze niet gebruikt, of voeg een eigen soort toe.</p>
+      Zet een soort uit als je ze niet gebruikt, of voeg een eigen soort toe.
+      Met een submap per camera komt elk bestand in een map met de naam van zijn camera (uit het bestand zelf, bv. <code>02_MEDIA/Nikon Z 6_3</code>); is die niet te lezen, dan de naam van de kaart.</p>
       <div class="ob-tpl">${tplKeys(OB.templates).map(box).join('')}<button class="ob-newkind" id="obNewKind">+ Eigen soort</button></div>
+      <div class="ob-msg" id="obMsg"></div>` + obNav('Verder');
+  },
+  style(){
+    const own = OB.accentOwn != null ? OB.accentOwn : !!OB.accent;
+    const cur = (OB.accent || ACCENT_DEF).toUpperCase();
+    const team = OB.mode === 'team' || !!(S.team && S.team.team_name);
+    return `<h2>Huisstijl</h2>
+      <p class="sub">De kleur van ${team ? 'jullie team' : 'je catalogus'}: knoppen, selectie en balken krijgen die kleur.${team ? ' Iedereen in de catalogus ziet dezelfde kleur.' : ''}</p>
+      <div class="ob-chips"><button data-own="0" class="${own ? '' : 'on'}">Kleur van Free Space</button><button data-own="1" class="${own ? 'on' : ''}">Eigen kleur</button></div>
+      ${own ? `<div class="ob-swatches" style="margin-top:14px">
+          <label title="Kleurvenster: met het pipet neem je een kleur van je scherm"><input type="color" id="obAccPick" value="${cur.toLowerCase()}"></label>
+          <input type="text" id="obAccHex" value="${esc(OB.accent || '')}" placeholder="#FF6A00" maxlength="7" style="width:110px;font-family:var(--mono)">
+          ${window.EyeDropper ? '<button class="btn" id="obAccEye">Van het scherm</button>' : ''}
+        </div>
+        <p class="sub" style="margin:8px 0 0;font-size:12px">Typ een kleurcode, of klik op het vakje: in het kleurvenster neem je met het pipet een kleur van je scherm,
+        bv. uit je logo of je website die je even openzet.</p>
+        <label class="l">Letters op die kleur</label>
+        <div class="ob-swatches"><div class="ob-chips" style="margin:0">${[['', 'Automatisch'], ['#FFFFFF', 'Wit'], ['#000000', 'Zwart']].map(([v, l]) =>
+          `<button data-txt="${v}" class="${(OB.accent_text || '') === v ? 'on' : ''}">${l}</button>`).join('')}<button data-txt="own" class="${OB.accent_text && !['#FFFFFF', '#000000'].includes(OB.accent_text) ? 'on' : ''}">Eigen</button></div>
+          ${OB.accent_text && !['#FFFFFF', '#000000'].includes(OB.accent_text) ? `<input type="color" id="obTxtPick" value="${OB.accent_text.toLowerCase()}"><input type="text" id="obTxtHex" value="${esc(OB.accent_text)}" maxlength="7" style="width:110px;font-family:var(--mono)">` : ''}</div>` : ''}
+      <div class="ob-prev"><button class="btn primary" tabindex="-1">Kopiëren</button><span class="chip on">Geselecteerd</span>
+        <div class="bar"><i style="width:62%"></i></div><span style="color:var(--accent)">Free Space</span></div>
       <div class="ob-msg" id="obMsg"></div>` + obNav('Verder');
   },
   macs(){
@@ -3676,7 +3795,8 @@ function obSummary(o){
   const tpl = o.templates || {};
   return `<div class="ob-sum">
     ${o.mode === 'team' && o.url ? `<div><span>Catalogus</span><code>${esc(o.url)}</code></div>` : ''}
-    <div><span>Projectmappen</span><code>${esc(exampleName(o.date_format || 'yymmdd', o.sep || '_'))}</code></div>
+    <div><span>Projectmappen</span><code>${esc(exampleName(o))}</code></div>
+    ${o.accent ? `<div><span>Kleur</span><code><i class="swatch" style="background:${esc(o.accent)}"></i>${esc(o.accent)}</code></div>` : ''}
     ${tplKeys(tpl).map(k => `<div><span>${esc(tplLabel(k, tpl[k]))}</span><code>${tpl[k].off ? 'uit' : esc((tpl[k].folders || []).join(', ') || '–')}</code></div>`).join('')}</div>`;
 }
 
@@ -3718,16 +3838,30 @@ const OB_WIRE = {
   names(){
     document.querySelectorAll('.ob-chips button').forEach(b => b.onclick = () => {
       OB[b.dataset.k] = b.dataset.v;
+      if(b.dataset.k === 'proj_name') return obRender();
       document.querySelectorAll(`.ob-chips button[data-k="${b.dataset.k}"]`).forEach(x => x.classList.toggle('on', x === b));
-      $('#obEx').textContent = exampleName(OB.date_format, OB.sep);
+      $('#obEx').textContent = exampleName(OB);
     });
-    $('#obNext').onclick = () => obGo(1);
+    const n = $('#obNum');
+    if(n) n.oninput = () => {
+      const m = n.value.trim().match(/^([A-Za-z]{0,6})(\d{2,10})$/);
+      if(!m){ $('#obNumTxt').textContent = 'Typ een projectnummer zoals jullie het schrijven, bv. 26123 of P0042.'; return; }
+      OB.num_prefix = m[1]; OB.num_len = m[2].length;
+      $('#obNumTxt').textContent = `Een projectnummer is ${numDesc(OB)}. Bij elk nieuw project vul je het nummer zelf in.`;
+      $('#obEx').textContent = exampleName(OB);
+    };
+    $('#obShowProj').onclick = () => showProjectFolder();
+    $('#obNext').onclick = () => {
+      if(OB.proj_name === 'number' && n && !/^([A-Za-z]{0,6})(\d{2,10})$/.test(n.value.trim())){ obMsg('Typ een voorbeeld van een projectnummer, bv. 26123.', 'err'); return; }
+      obGo(1);
+    };
   },
   folders(){
     const read = () => {
       document.querySelectorAll('.ob-row input').forEach(i => { OB.templates[i.dataset.k].folders[+i.dataset.i] = i.value.trim().replace(/^\/+|\/+$/g, ''); });
       document.querySelectorAll('[data-media]').forEach(s => { OB.templates[s.dataset.media].media = s.value; });
       document.querySelectorAll('[data-lbl]').forEach(i => { OB.templates[i.dataset.lbl].label = i.value.trim(); });
+      document.querySelectorAll('[data-cam]').forEach(c => { OB.templates[c.dataset.cam].per_camera = c.checked; });
     };
     document.querySelectorAll('[data-use]').forEach(c => c.onchange = () => { read(); OB.templates[c.dataset.use].off = !c.checked; obRender(); });
     document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { read(); delete OB.templates[b.dataset.rm]; obRender(); });
@@ -3757,6 +3891,43 @@ const OB_WIRE = {
       }
       obGo(1);
     };
+  },
+  style(){
+    applyAccent(OB.accent, OB.accent_text);    // meteen tonen; Sluiten zonder bewaren zet ze terug
+    const set = c => { c = (c || '').toUpperCase(); OB.accent = /^#[0-9A-F]{6}$/.test(c) && c !== ACCENT_DEF ? c : ''; OB.accentOwn = true; obRender(); };
+    document.querySelectorAll('[data-own]').forEach(b => b.onclick = () => {
+      OB.accentOwn = b.dataset.own === '1';
+      if(!OB.accentOwn){ OB.accent = ''; OB.accent_text = ''; }
+      obRender();
+    });
+    const pick = $('#obAccPick');
+    if(pick){
+      pick.oninput = () => applyAccent(pick.value, OB.accent_text);           // live meekleuren terwijl je kiest
+      pick.onchange = () => set(pick.value);
+    }
+    const hex = $('#obAccHex');
+    if(hex) hex.oninput = () => {
+      let v = hex.value.trim(); if(v && v[0] !== '#') v = '#' + v;
+      if(/^#[0-9a-f]{6}$/i.test(v)){ OB.accent = v.toUpperCase(); applyAccent(OB.accent, OB.accent_text); pick.value = v.toLowerCase(); obMsg(''); }
+      else obMsg(v.length >= 7 ? 'Een kleurcode is # met 6 tekens, bv. #FF6A00.' : '', 'err');
+    };
+    // letters op de kleur
+    document.querySelectorAll('[data-txt]').forEach(b => b.onclick = () => {
+      OB.accent_text = b.dataset.txt === 'own' ? (OB.accent_text && !['#FFFFFF', '#000000'].includes(OB.accent_text) ? OB.accent_text : '#1A1A1A') : b.dataset.txt;
+      obRender();
+    });
+    const tp = $('#obTxtPick'), th = $('#obTxtHex');
+    if(tp){
+      tp.oninput = () => applyAccent(OB.accent, tp.value);
+      tp.onchange = () => { OB.accent_text = tp.value.toUpperCase(); obRender(); };
+      th.oninput = () => {
+        let v = th.value.trim(); if(v && v[0] !== '#') v = '#' + v;
+        if(/^#[0-9a-f]{6}$/i.test(v)){ OB.accent_text = v.toUpperCase(); applyAccent(OB.accent, OB.accent_text); tp.value = v.toLowerCase(); }
+      };
+    }
+    const eye = $('#obAccEye');
+    if(eye) eye.onclick = async () => { try{ const r = await new EyeDropper().open(); set(r.sRGBHex); }catch(e){} };
+    $('#obNext').onclick = () => obGo(1);
   },
   macs(){
     $('#obNext').onclick = () => { OB.share_macs = $('#obShareMacs').checked; OB.path === 'edit' ? obSaveEdit() : obGo(1); };
@@ -3846,8 +4017,45 @@ function obAfterProbeJoin(){
   obGo(1);
 }
 // "Overnemen uit een bestaand project": de app geeft de mappen terug
+// "Toon een bestaande projectmap": in de app via Finder, in de browser (Chrome, Edge) via de mapkiezer
+async function showProjectFolder(){
+  if(OB.app) return appPost({cmd: 'obPick', kind: '_project'});
+  if(!window.showDirectoryPicker){ obMsg('Deze browser kan geen map tonen. Stel het hieronder zelf in, of gebruik de Mac-app.', 'err'); return; }
+  try{
+    const h = await window.showDirectoryPicker();
+    const dirs = async d => { const out = []; for await (const [n, e] of d.entries()) if(e.kind === 'directory' && !n.startsWith('.')) out.push([n, e]); return out.sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric: true})); };
+    const folders = [];
+    for(const [n, e] of await dirs(h)){
+      folders.push(n);
+      const kids = await dirs(e);
+      if(kids.length <= 8) kids.forEach(([k]) => folders.push(n + '/' + k));
+    }
+    obPickResult({kind: '_project', name: h.name, folders});
+  }catch(e){ /* geannuleerd */ }
+}
 function obPickResult(r){
   if(!OB || !r || !r.folders) return;
+  if(r.kind === '_project'){
+    // naam en mappen van een bestaand project overnemen
+    const l = learnName(r.name || '');
+    if(!l){ obMsg(`${r.name} begint niet met een datum of een projectnummer. Kies een projectmap, bv. 26123_klant of 261210_klant.`, 'err'); return; }
+    Object.assign(OB, {proj_name: l.proj_name});
+    if(l.proj_name === 'number') Object.assign(OB, {num_prefix: l.num_prefix, num_len: l.num_len});
+    else OB.date_format = l.date_format;
+    if(l.sep) OB.sep = l.sep;
+    const k = tplKeys(OB.templates).find(x => !OB.templates[x].off);
+    const mapped = r.folders.length && k;
+    if(mapped){
+      const t = OB.templates[k];
+      t.folders = r.folders.slice(0, 40);
+      t.media = t.folders.find(f => /media|footage|raw|video|clips|foto/i.test(f) && !f.includes('/')) || '';
+    }
+    obRender();
+    obMsg(`Overgenomen uit ${r.name}: ${l.proj_name === 'number' ? 'begint met een projectnummer (' + numDesc(OB) + ')' : 'begint met een datum (' + OB.date_format + ')'}`
+      + `${mapped ? `, en ${r.folders.length} mappen voor ${tplLabel(k, OB.templates[k])} (zie volgende stap)` : ''}.`
+      + (l.guess ? ' Is het eerste deel geen datum maar een projectnummer? Kies dan "Een projectnummer".' : ''), 'ok');
+    return;
+  }
   const t = OB.templates[r.kind]; if(!t) return;
   t.folders = r.folders.slice(0, 40);
   const m = t.folders.find(f => /media|footage|raw|video|clips/i.test(f) && !f.includes('/'));
@@ -3858,6 +4066,7 @@ function obPickResult(r){
 
 function obTeamSettings(){
   return {configured: true, team_name: OB.mode === 'team' ? (OB.teamName || 'Team') : '', date_format: OB.date_format, sep: OB.sep,
+          proj_name: OB.proj_name, num_prefix: OB.num_prefix || '', num_len: OB.num_len || 0, accent: OB.accent || '', accent_text: OB.accent ? (OB.accent_text || '') : '',
           templates: OB.templates, share_macs: !!OB.share_macs};
 }
 async function obFinish(skipped){

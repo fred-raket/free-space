@@ -168,6 +168,17 @@ enum Prefs {
     static func thumbsDone(_ name: String) -> Bool { d.bool(forKey: "thumbsDone." + name) }
     static func setThumbsDone(_ name: String, _ v: Bool) { d.set(v, forKey: "thumbsDone." + name) }
 
+    /// Catalogus verwijderd: de schijven die erbij hoorden vergeten, zodat ze bij het volgende
+    /// aansluiten opnieuw als nieuwe schijf gevraagd worden (en niet in een andere catalogus opduiken).
+    static func forgetDisks(ofCatalog id: String) -> Int {
+        var n = 0
+        for key in d.dictionaryRepresentation().keys where key.hasPrefix("disk.") {
+            let name = String(key.dropFirst(5))
+            if disk(name)?.catalogID == id { setDisk(name, nil); setThumbsDone(name, false); n += 1 }
+        }
+        return n
+    }
+
     static func setDisk(_ name: String, _ p: DiskPref?) {
         if let p = p, let data = try? JSONEncoder().encode(p) {
             d.set(data, forKey: "disk." + name)
