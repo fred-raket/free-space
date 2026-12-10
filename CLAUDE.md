@@ -84,11 +84,16 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - Melding op de telefoon via Home Assistant: service zonder `notify.` wordt nu aangevuld.
 - Open vraag van Fred: "Downloads toevoegen ging niet": nog niet duidelijk wat hij precies probeerde.
 
+## Meenemen bij de volgende bouw (Fred: nu nog niet bouwen)
+
+- Verwarrend: catalogus verwijderd terwijl een schijf daarvan aan de Mac hing; de app opende een andere catalogus en daar stond een schijf als "Aangesloten" die niet bij die catalogus hoort (waarschijnlijk niet geïndexeerd). Oorzaak vermoedelijk: "aangesloten" gaat op naam (`online` in `index.html`: `diskMounted(d.name)`, `presentMac(d)`, server `PRESENCE` op naam), dus een schijf met dezelfde naam in de andere catalogus (bv. "Untitled") lijkt aangesloten. Oplossen: aangesloten bepalen op volume-ID (`vol:`), zoals bij het inlezen nu. Ook: bij het verwijderen van een catalogus de instellingen per schijf (`Prefs.disk`, `catalogID`) die ernaar wijzen opruimen, zodat zo'n schijf bij het volgende aansluiten als nieuw gevraagd wordt.
+
 ## Ideeën voor later (niet beginnen zonder dat Fred het vraagt)
 
 - Huisstijl per team: accentkleur (+ tweede kleur voor de voortgangsbalk), logo; via teaminstellingen. De pagina gebruikt al CSS-variabelen, `CopyWindow.swift` heeft eigen kleuren (blauw verloop #1636d8 > #2ecdd8).
 - Veiliger kopiëren zoals Wrangle (https://github.com/joennespreuwers/wrangle, van Freds vriend Joenne): `F_FULLFSYNC`, cache leegmaken met `msync` voor het teruglezen, hernoemen zonder overschrijven, naar twee schijven tegelijk, "veilig om te formatteren" pas bij twee kopieën op aparte fysieke schijven, namen vooraf controleren (exFAT/FAT32), hervatten na een crash, een test die een beschadigde kopie nabootst. Joenne vindt het goed dat Wrangle later als motor in Free Space komt (via `--json` of zijn daemon); eerst een tussenlaag voor het kopiëren voorzien.
 - Lijst met controlegetallen per kaartmap die je met `shasum -c` kan nakijken.
+- Festivals/meerdere cameramensen: Free Space herkent bij het inlezen van een kaart van welke camera ze komt en dus van wie, en zet de beelden in het project in de map van die persoon (bv. `Project/Kasper/...`). Herkennen via het serienummer van de camera in de metadata (Nikon EXIF `BodySerialNumber`, RED camera-ID/reel in de clipnaam zoals `A001`, DJI serienummer), met als terugval de kaart zelf (volume-UUID). Koppeling camera > persoon in de teaminstellingen, één keer instellen; onbekende camera: één keer vragen van wie ze is en onthouden. (idee van Fred, 10 december 2026, nog niet gebouwd)
 - 360-preview voor de DJI Osmo 360 (.OSV = twee fisheye-HEVC-stromen) met ffmpeg `hstack` + `v360=dfisheye:e` (geparkeerd). Gyroflow (gratis, heeft een CLI) kan nog geen 360 stabiliseren (geparkeerd).
 - GitHub Actions: `actions/checkout@v5`, `actions/upload-artifact@v5`, `actions/setup-python@v6` (Node 20-waarschuwing).
 - Promotie: korte schermopname + pagina op fredraket.be; sterkste punt is de catalogus voor het hele team, niet alleen het kopiëren.
