@@ -20,6 +20,8 @@ final class Offload {
     static func mount(_ name: String) -> URL? {
         // deze Mac zelf: de mappen staan in je thuismap (Desktop, Documents, ...)
         if name == Prefs.macShownName { return FileManager.default.homeDirectoryForCurrentUser }
+        // "/": absolute paden (map vergelijken met een map die niet in de catalogus staat)
+        if name == "/" { return URL(fileURLWithPath: "/", isDirectory: true) }
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeNameKey], options: []) ?? []
         return urls.first { Jobs.volumeName($0) == name } ?? urls.first { $0.lastPathComponent == name }
     }

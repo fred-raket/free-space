@@ -91,6 +91,7 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 
 - GEBOUWD (1.1.1, niet getest door Fred): "aangesloten" op volume-ID (`__scMountedIds` uit `pushMounted`, `diskOn(d)`/`mountName(d)` in de pagina); bij catalogus verwijderen `Prefs.forgetDisks(ofCatalog:)`. De server `PRESENCE` (andere Macs, op naam) is niet veranderd.
 - GEBOUWD (1.1.1): "Plaats kiezen" bij Nieuw project als blad (`Offload.newProject`, `reachableWithoutWaiting`).
+- Twee mappen vergelijken: bovenaan links en rechts is niet duidelijk welke map en welke schijf het is (Fred, 10 december 2026). Nu één kleine grijze regel `disk_name · kind · path` in `head()` van `renderCompare`. Beter: per kant een duidelijke kop met mapnaam groot, schijf (en "niet in de catalogus" bij een map uit Finder) eronder, eventueel "Links"/"Rechts" of A/B, en het volledige pad als tooltip.
 
 ## Gevraagd door nieuwe gebruikers (december 2026, nog niet gebouwd)
 
@@ -105,5 +106,5 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - Lijst met controlegetallen per kaartmap die je met `shasum -c` kan nakijken.
 - Festivals/meerdere cameramensen: Free Space herkent bij het inlezen van een kaart van welke camera ze komt en dus van wie, en zet de beelden in het project in de map van die persoon (bv. `Project/Kasper/...`). Herkennen via het serienummer van de camera in de metadata (Nikon EXIF `BodySerialNumber`, RED camera-ID/reel in de clipnaam zoals `A001`, DJI serienummer), met als terugval de kaart zelf (volume-UUID). Koppeling camera > persoon in de teaminstellingen, één keer instellen; onbekende camera: één keer vragen van wie ze is en onthouden. (idee van Fred, 10 december 2026, nog niet gebouwd)
 - 360-preview voor de DJI Osmo 360 (.OSV = twee fisheye-HEVC-stromen) met ffmpeg `hstack` + `v360=dfisheye:e` (geparkeerd). Gyroflow (gratis, heeft een CLI) kan nog geen 360 stabiliseren (geparkeerd).
-- GitHub Actions: `actions/checkout@v5`, `actions/upload-artifact@v5`, `actions/setup-python@v6` (Node 20-waarschuwing).
+- 360 omzetten na import met OpenOSV (https://github.com/Kemerd/OpenOSV, Apache-2.0, past bij GPL-3): CLI `osvtool` (`probe`, `render --mode equirect|reframe --stab ... --color 709 ...`), stitching + gyro-stabilisatie voor .OSV. Wacht op een Mac-versie: in december 2026 alleen Windows-builds, Mac "preview" (Metal, Apple Silicon). Idee: optionele stap "360 omzetten" na het kopiëren als `osvtool` gevonden wordt, origineel .OSV blijft staan.
 - Promotie: korte schermopname + pagina op fredraket.be; sterkste punt is de catalogus voor het hele team, niet alleen het kopiëren.

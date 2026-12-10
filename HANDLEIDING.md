@@ -116,7 +116,7 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 - Er wordt nooit iets overschreven.
 
 **Twee mappen vergelijken** (tabblad Dubbel)
-- Klik op **Twee mappen vergelijken**, op **Vergelijk** bij een project, of op **Vergelijk met een andere map…** rechts bij een map. Kies de mappen in de Finder, of zoek op naam (ook voor schijven in de kast).
+- Klik op **Twee mappen vergelijken**, op **Vergelijk** bij een project, of op **Vergelijk met een andere map…** rechts bij een map. Kies de mappen in de Finder, of zoek op naam (ook voor schijven in de kast). Een map die je in de Finder kiest, wordt rechtstreeks van de schijf gelezen: ze hoeft niet in de catalogus te staan, bv. een map op je bureaublad of op een schijf die je nooit ingelezen hebt.
 - De twee mappen staan naast elkaar: rood ontbreekt aan de andere kant, geel heeft dezelfde naam maar een andere grootte.
 - Wat ontbreekt, staat aangevinkt. Vink uit wat niet mee moet en klik op **… naar rechts** of **… naar links**. Daarvoor moeten beide schijven aangesloten zijn.
 

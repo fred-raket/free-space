@@ -463,6 +463,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             if dict["cmd"] as? String == "netSearch" { searchAddress(); return }
             if dict["cmd"] as? String == "liveList" { liveList(dict["req"] as? Int ?? 0, dict["path"] as? String ?? "/"); return }
             if dict["cmd"] as? String == "pickFolder" { pickCompareFolder(dict["side"] as? String ?? "a"); return }
+            if dict["cmd"] as? String == "fcList" { compareList(dict["req"] as? Int ?? 0, dict["abs"] as? String ?? ""); return }
             if dict["cmd"] as? String == "useAddress", let u = dict["url"] as? String { useAddress(u); return }
             if dict["cmd"] as? String == "context" { showContextMenu(dict) } else { Offload.shared.handle(dict) }
         }
@@ -512,26 +513,48 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         p.allowsMultipleSelection = false
         p.prompt = "Kiezen"
         p.message = side == "a" ? "Kies de linker map om te vergelijken" : "Kies de rechter map om te vergelijken"
-        if let last = UserDefaults.standard.string(forKey: "lastCompareDir") { p.directoryURL = URL(fileURLWithPath: last) }
-        NSApp.activate(ignoringOtherApps: true)
-        guard p.runModal() == .OK, let u = p.url?.standardizedFileURL else { return }
-        UserDefaults.standard.set(u.deletingLastPathComponent().path, forKey: "lastCompareDir")
-        var disks: [String] = []
-        var path = ""
-        if let root = Offload.volumeRoot(u) {
-            // schijf of kaart: in de catalogus heet ze naar het volume (een kaart soms naar de map onder /Volumes)
-            disks = [Jobs.volumeName(root), root.lastPathComponent]
-            path = String(u.path.dropFirst(root.standardizedFileURL.path.count))
-        } else {
-            let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-            if u.path.hasPrefix(home), let mac = Prefs.macName {
-                disks = [mac]
-                path = String(u.path.dropFirst(home.count))
+        if let last = UserDefaults.standard.string(forKey: "lastCompareDir"), Offload.reachableWithoutWaiting(last) {
+            p.directoryURL = URL(fileURLWithPath: last)
+        }
+        // als blad: runModal vanuit de pagina kan de app laten vastlopen
+        p.beginSheetModal(for: window!) { resp in
+            guard resp == .OK, let u = p.url?.standardizedFileURL else { return }
+            UserDefaults.standard.set(u.deletingLastPathComponent().path, forKey: "lastCompareDir")
+            // welke schijf is het (voor de naam bovenaan)? De map zelf hoeft niet in de catalogus te staan:
+            // ze wordt rechtstreeks van de schijf gelezen.
+            var disk = ""
+            if let root = Offload.volumeRoot(u) { disk = Jobs.volumeName(root) }
+            else if u.path.hasPrefix(FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path) { disk = Prefs.macShownName }
+            let payload: [String: Any] = ["side": side, "abs": u.path, "disk": disk, "name": u.lastPathComponent]
+            if let d = try? JSONSerialization.data(withJSONObject: payload), let js = String(data: d, encoding: .utf8) {
+                self.runJS("(function(o){ fcFromFinder(o); })(\(js));")
             }
         }
-        let payload: [String: Any] = ["side": side, "disks": disks, "path": path.isEmpty ? "/" : path]
-        if let d = try? JSONSerialization.data(withJSONObject: payload), let js = String(data: d, encoding: .utf8) {
-            runJS("(function(o){ fcFromFinder(o.side, o.disks, o.path); })(\(js));")
+    }
+
+    /// Alle bestanden in een map (ook submappen) rechtstreeks van de schijf, om te vergelijken.
+    private func compareList(_ req: Int, _ abs: String) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let base = URL(fileURLWithPath: abs).standardizedFileURL
+            let n0 = base.path.count + 1
+            var files: [[String: Any]] = []
+            var truncated = false
+            let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .isPackageKey]
+            let en = FileManager.default.enumerator(at: base, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
+            let ok = FileManager.default.fileExists(atPath: base.path)
+            while let u = en?.nextObject() as? URL {
+                let name = u.lastPathComponent
+                if Indexer.skip.contains(name) || name.hasPrefix("._") { en?.skipDescendants(); continue }
+                guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
+                if v.isDirectory == true { continue }
+                if files.count >= 60000 { truncated = true; break }
+                files.append(["rel": String(u.standardizedFileURL.path.dropFirst(n0)), "size": v.fileSize ?? 0,
+                              "mtime": v.contentModificationDate?.timeIntervalSince1970 ?? 0])
+            }
+            let out: [String: Any] = ["ok": ok, "files": files, "truncated": truncated]
+            let data = (try? JSONSerialization.data(withJSONObject: out)) ?? Data("{}".utf8)
+            let js = String(data: data, encoding: .utf8) ?? "{}"
+            DispatchQueue.main.async { self.runJS("if(window.fcListDone) fcListDone(\(req), \(js));") }
         }
     }
 

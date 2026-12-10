@@ -21,6 +21,8 @@
 - **"Plaats kiezen" bij Nieuw project liep soms vast** (draaiend bolletje, Stop forceren nodig). Het Finder-venster opent nu als blad aan het venster, en begint alleen in de vorige map als die schijf aangesloten is.
 - **"Aangesloten" gaat nu op de ID van de schijf, niet op de naam.** Een andere schijf met dezelfde naam (bv. "Untitled") of een schijf uit een andere catalogus leek aangesloten. Ook uitwerpen, miniaturen en de backup-schijf gebruiken nu de juiste schijf.
 - **Een catalogus verwijderen vergeet ook de instellingen van haar schijven.** Zo'n schijf wordt bij het volgende aansluiten opnieuw gevraagd, in plaats van in een andere catalogus op te duiken.
+- **Twee mappen vergelijken kan nu ook met mappen die niet in de catalogus staan.** Een map die je in de Finder kiest, wordt rechtstreeks van de schijf gelezen, bv. een map op je bureaublad of op een schijf die je nooit ingelezen hebt. Ontbrekende bestanden overzetten werkt ook zo.
+  - **Waarom:** je kreeg "Map niet in de catalogus" en moest eerst de hele schijf inlezen.
 - **Rustigere melding van een nieuwe versie.** Bij het openen verschijnt ze als blad aan het venster, niet meer als venster vóór alles en niet tijdens een kopie of indexering. Na "Later" komt ze pas na 3 dagen terug, daarna om de 7 dagen. In het menu staat intussen "Bijwerken naar …".
   - **Waarom:** de melding kwam bij elke start en elke dag terug, en dat werd opdringerig.
 - Bij een catalogus die alleen op je Mac staat, heet het menu "Projectinstellingen" in plaats van "Teaminstellingen".

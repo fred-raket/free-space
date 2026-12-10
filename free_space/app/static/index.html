@@ -2136,10 +2136,43 @@ function openCompare(a, b){
   if(a && b) runCompare();
   else pickFolder(a ? 'b' : 'a');
 }
+// Een kant is een map uit de catalogus (id) of een map die in de Mac-app in Finder gekozen werd
+// ({live: true, abs, ...}): die wordt rechtstreeks van de schijf gelezen, ook als ze niet in de catalogus staat.
+let fcReq = 0; const fcWait = {};
+window.fcListDone = (req, r) => { const f = fcWait[req]; delete fcWait[req]; if(f) f(r); };
+const fcListLive = abs => new Promise(res => { const req = ++fcReq; fcWait[req] = res; appPost({cmd: 'fcList', req, abs}); });
+async function fcSide(x){
+  if(typeof x === 'object' && x && x.live){
+    const l = await fcListLive(x.abs);
+    if(!l || !l.ok) return null;
+    const files = {};
+    for(const f of l.files) files[f.rel.toLowerCase()] = {rel: f.rel, size: f.size, mtime: f.mtime, abs: x.abs.replace(/\/+$/, '') + '/' + f.rel};
+    return {info: {id: null, live: true, abs: x.abs, disk_name: x.disk_name, kind: '', path: x.abs, name: x.name}, files, truncated: l.truncated};
+  }
+  const r = await api(`/api/folder_compare?a=${x}&b=${x}&full=1`);
+  if(!r || !r.a) return null;
+  const files = {};
+  for(const row of r.rows) files[row.rel.toLowerCase()] = {rel: row.rel, id: row.a.id, size: row.a.size, mtime: row.a.mtime};
+  return {info: r.a, files, truncated: r.truncated};
+}
+async function fcLiveCompare(a, b){
+  const [A, B] = await Promise.all([fcSide(a), fcSide(b)]);
+  if(!A || !B) return null;
+  const count = {same: 0, only_a: 0, only_b: 0, diff: 0}, size = {same: 0, only_a: 0, only_b: 0, diff: 0}, rows = [];
+  const keys = [...new Set([...Object.keys(A.files), ...Object.keys(B.files)])].sort();
+  for(const k of keys){
+    const x = A.files[k], y = B.files[k];
+    const st = x && y ? (x.size === y.size ? 'same' : 'diff') : x ? 'only_a' : 'only_b';
+    count[st]++; size[st] += (x || y).size || 0;
+    rows.push({rel: (x || y).rel, st, a: x || null, b: y || null});
+  }
+  return {a: A.info, b: B.info, count, size, rows, truncated: A.truncated || B.truncated};
+}
 async function runCompare(){
   const c = S.cmp; if(!c || !c.a || !c.b) return;
   c.busy = true; c.r = null; c.sel = new Set(); renderCompare();
-  const r = await api(`/api/folder_compare?a=${c.a}&b=${c.b}&full=1`);
+  const r = (typeof c.a === 'object' || typeof c.b === 'object') ? await fcLiveCompare(c.a, c.b)
+    : await api(`/api/folder_compare?a=${c.a}&b=${c.b}&full=1`);
   if(S.cmp !== c) return;
   c.busy = false; c.r = r || {error: true};
   c.filter = 'all';
@@ -2190,7 +2223,7 @@ function fcTree(rows, side){
       if(!d){ d = {name: parts[i], dir: true, kids: [], map: new Map(), rels: [], miss: 0, missSize: 0, diff: 0}; n.map.set(parts[i], d); n.kids.push(d); }
       n = d;
     }
-    const leaf = {name: parts[parts.length - 1], dir: false, rel: x.rel, id: f.id, size: f.size, miss: x.st === other ? 1 : 0, diff: x.st === 'diff' ? 1 : 0};
+    const leaf = {name: parts[parts.length - 1], dir: false, rel: x.rel, id: f.id, abs: f.abs, size: f.size, miss: x.st === other ? 1 : 0, diff: x.st === 'diff' ? 1 : 0};
     n.kids.push(leaf);
   }
   const walk = n => {
@@ -2204,16 +2237,12 @@ function fcTree(rows, side){
   return root;
 }
 // zelfde opmaak als "Toon" bij Dubbel; rood = ontbreekt aan de andere kant (aan te vinken), geel = andere grootte
-// De Mac-app geeft de map terug die in Finder gekozen werd
-async function fcFromFinder(side, disks, path){
-  const r = await api(`/api/entry_at?disk=${encodeURIComponent(disks.join('|'))}&path=${encodeURIComponent(path)}`);
-  if(!r || !r.id){
-    modal(`<h2>Map niet in de catalogus</h2><p><b>${esc(path || '/')}</b> op ${esc(disks[0] || 'deze Mac')} staat (nog) niet in de catalogus. Lees de schijf eerst in, of kies een andere map.</p>
-      <div class="actions"><button class="btn" onclick="closeModal()">Sluiten</button><button class="btn primary" onclick="closeModal();appPost({cmd:'pickFolder', side:'${side}'})">Andere map kiezen…</button></div>`);
-    return;
-  }
+// De Mac-app geeft de map terug die in Finder gekozen werd: ze wordt van de schijf zelf gelezen,
+// dus ze hoeft niet in de catalogus te staan
+function fcFromFinder(o){
+  const side = o.side;
   if(!S.cmp) S.cmp = {a: null, b: null, r: null, filter: 'all', sel: new Set()};
-  S.cmp[side] = r.id;
+  S.cmp[side] = {live: true, abs: o.abs, disk_name: o.disk || 'deze Mac', name: o.name};
   if(!$('#v-pairs').classList.contains('on')){ document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.v === 'pairs')); show('pairs'); }
   if(S.cmp.a && S.cmp.b) runCompare(); else { renderCompare(); pickFolder(side === 'a' ? 'b' : 'a'); }
 }
@@ -2254,6 +2283,10 @@ function fcRenderTree(el, node){
       row.style.cursor = 'pointer';
       row.title = 'Toon in map';
       row.onclick = ev => { ev.stopPropagation(); reveal(k.id); };
+    } else if(k.abs){
+      row.style.cursor = 'pointer';
+      row.title = 'Toon in Finder';
+      row.onclick = ev => { ev.stopPropagation(); appPost({cmd: 'reveal', disk: '/', items: [{path: k.abs}]}); };
     }
   }
   if(node.kids.length > 3000){
@@ -2288,7 +2321,7 @@ function renderCompare(){
       <div style="display:flex;gap:6px;white-space:nowrap;flex:none"><button class="btn" id="fcSwap" title="Links en rechts omwisselen">Wisselen</button><button class="btn" id="fcBack">Terug naar Dubbel</button></div></div>`;
   let L = null, R = null;
   if(c.busy) html += '<div class="dblock"><div style="color:var(--muted)">Vergelijken…</div></div>';
-  else if(c.r && c.r.error) html += '<div class="warnbox">Kon niet vergelijken. Zijn beide nog mappen in de catalogus?</div>';
+  else if(c.r && c.r.error) html += '<div class="warnbox">Kon niet vergelijken. Bestaan beide mappen nog (en is de schijf aangesloten)?</div>';
   if(r){
     L = fcTree(r.rows, 'a'); R = fcTree(r.rows, 'b');
     const n = r.count, z = r.size, diffs = n.only_a + n.only_b + n.diff;
@@ -2325,7 +2358,7 @@ function fcActions(){
   const toB = pick('only_a'), toA = pick('only_b');
   const sum = l => l.reduce((t, x) => t + ((x.a || x.b).size || 0), 0);
   const app = inMacApp();
-  const okA = app && diskMounted(r.a.disk_name), okB = app && diskMounted(r.b.disk_name);
+  const okA = app && (r.a.live || diskMounted(r.a.disk_name)), okB = app && (r.b.live || diskMounted(r.b.disk_name));
   const missing = [!okA ? r.a.disk_name : null, !okB ? r.b.disk_name : null].filter(Boolean);
   const hint = !app ? 'Overzetten kan in de Mac-app, met beide schijven aangesloten.'
     : missing.length ? `Sluit ${missing.map(esc).join(' en ')} aan op deze Mac om over te zetten.`
@@ -2334,10 +2367,12 @@ function fcActions(){
     <button class="btn primary" id="fcToB" ${toB.length && okA && okB ? '' : 'disabled'}>${toB.length ? `${nfiles(toB.length)} (${fmtBytes(sum(toB))})` : 'Niets'} naar rechts</button>
     <button class="btn primary" id="fcToA" ${toA.length && okA && okB ? '' : 'disabled'}>${toA.length ? `${nfiles(toA.length)} (${fmtBytes(sum(toA))})` : 'Niets'} naar links</button>`;
   const send = (list, from, to) => {
+    // een map buiten de catalogus heeft een volledig pad: dan schijf "/"
+    const fd = from.live ? '/' : from.disk_name, td = to.live ? '/' : to.disk_name;
     const base = from.path.replace(/\/+$/, '');
-    appPost({cmd: 'offload', disk: from.disk_name,
+    appPost({cmd: 'offload', disk: fd,
              items: list.map(x => ({path: base + '/' + x.rel, is_dir: false, mtime: (x.a || x.b).mtime || 0})),
-             target: {type: 'tree', disk: to.disk_name, src_root: from.path, dst_root: to.path, name: to.name || to.disk_name}});
+             target: {type: 'tree', disk: td, src_root: from.path, dst_root: to.path, name: to.name || to.disk_name}});
     el.querySelector('.info').textContent = `Bezig met overzetten naar ${to.disk_name}. Klik daarna op Opnieuw vergelijken.`;
     if(!$('#fcAgain')){ const b = document.createElement('button'); b.className = 'btn'; b.id = 'fcAgain'; b.textContent = 'Opnieuw vergelijken'; b.onclick = runCompare; el.appendChild(b); }
   };
