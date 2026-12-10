@@ -34,7 +34,15 @@ rm -rf "$APP/Contents/Resources/server/__pycache__"
 # Gebeurt altijd op GitHub; zelf bouwen met Python erbij:  BUNDLE_PYTHON=1 bash build.sh
 if [ -n "$GITHUB_ACTIONS" ] || [ -n "$BUNDLE_PYTHON" ]; then
   echo "Python ophalen..."
-  JSON="$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest)" || { echo "FOUT: lijst met Python-versies niet gevonden"; echo "BUILD MISLUKT"; exit 1; }
+  # op GitHub met het token van de workflow: zonder aanmelding weigert de API (403) als de gedeelde runners te veel vragen
+  AUTH=()
+  if [ -n "$GITHUB_TOKEN" ]; then AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN"); fi
+  JSON=""
+  for i in 1 2 3; do
+    JSON="$(curl -fsSL "${AUTH[@]}" https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest)" && break
+    echo "  nog eens proberen ($i)..."; sleep 10
+  done
+  [ -n "$JSON" ] || { echo "FOUT: lijst met Python-versies niet gevonden"; echo "BUILD MISLUKT"; exit 1; }
   for A in aarch64:arm64 x86_64:x86_64; do
     SRC="${A%%:*}"; DST="${A##*:}"
     URL="$(printf '%s' "$JSON" | grep -oE "https://[^\"]*cpython-3\.12\.[0-9]+(%2B|\+)[0-9]+-${SRC}-apple-darwin-install_only_stripped\.tar\.gz" | head -1)"

@@ -16,6 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: App bouwen
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: cd mac && bash build.sh
       - name: DMG maken
         run: |
