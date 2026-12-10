@@ -203,6 +203,7 @@ final class Jobs {
         var catalog: Catalog? = pref.flatMap { p in store.catalogs.first { $0.id == p.catalogID } }
         var newThumbs: Bool? = nil
         var decision = catalog == nil ? "new" : "same"
+        var sameNameTip = false     // andere schijf met dezelfde naam: na het inlezen een tip tonen
 
         if !manual, pref?.mode == "ask" {
             let ok = onMain { self.confirm("\(name) indexeren?", "Deze schijf is net aangesloten.", yes: "Indexeren", no: "Nu niet") }
@@ -215,16 +216,24 @@ final class Jobs {
                 if st == "known" { decision = "same" }
                 else if st == "name_match" {
                     let cand = (r["candidate"] as? [String: Any]) ?? [:]
-                    if Jobs.nameOnlyID(base, cand) {
+                    let other = Jobs.candidateUUID(base, cand)
+                    if other?.hasPrefix("web:") == true {
                         // schijf uit een vorige versie, alleen op naam gekend: de echte ID wordt nu gekoppeld
                         appLog("Schijf \(name): ID gekoppeld aan de bestaande schijf in \(c.name)")
                         decision = "same"
+                    } else if other != nil {
+                        // andere ID: zeker een andere schijf met dezelfde naam, apart toevoegen
+                        appLog("Schijf \(name): andere schijf met dezelfde naam als in \(c.name), apart toegevoegd")
+                        decision = "new"
+                        info["kind"] = cand["kind"] ?? NSNull()
+                        sameNameTip = true
                     } else {
-                        appLog("Schijf \(name): andere ID dan \(name) in \(c.name), wacht op antwoord in het venster")
+                        appLog("Schijf \(name): ID van \(name) in \(c.name) onbekend, wacht op antwoord in het venster")
                         let same = onMain { self.confirm("Is dit dezelfde schijf als \(name) in \(c.name)?",
-                                                         "In \(c.name) staat al een andere schijf met de naam \(name). Kies Nee als dit een andere schijf is: ze komt er dan apart bij, als \(name) (2).",
+                                                         "In \(c.name) staat al een schijf met de naam \(name). Kies Nee als dit een andere schijf is: ze komt er dan apart bij, als \(name) (2).",
                                                          yes: "Ja, dezelfde schijf", no: "Nee, een andere") }
                         decision = same ? "same" : "new"
+                        sameNameTip = !same
                     }
                 }
             }
@@ -241,6 +250,11 @@ final class Jobs {
             if let k = found.first(where: { $0.1 == "known" }) {
                 catalog = k.0
                 decision = "same"
+            } else if let m = found.first(where: { $0.1 == "name_match" }), let mb = checkBase(m.0),
+                      Jobs.candidateUUID(mb, m.2).map({ !$0.hasPrefix("web:") }) == true {
+                // in die catalogus staat een andere schijf met dezelfde naam (andere ID): dit is een nieuwe schijf
+                appLog("Schijf \(name): andere schijf met dezelfde naam als in \(m.0.name)")
+                sameNameTip = true
             } else if let m = found.first(where: { $0.1 == "name_match" }) {
                 appLog("Schijf \(name): naam bestaat al in \(m.0.name), wacht op antwoord in het venster")
                 let same = onMain { self.confirm("Is dit \(name) uit de catalogus \(m.0.name)?",
@@ -279,6 +293,10 @@ final class Jobs {
             }, cancelled: { self.cancelFlag })
         }
         DispatchQueue.main.async { DiskWatcher.shared.refresh() }
+        if sameNameTip && !cancelFlag {
+            notify("\(name): andere schijf met dezelfde naam",
+                   "Ze staat apart in \(cat.name), met een nummer achter de naam. Tip: geef elke schijf een eigen naam en zet die op een label op de schijf.")
+        }
         if !cancelFlag { UserDefaults.standard.set(Date(), forKey: "indexed." + name) }
         if Prefs.disk(name)?.thumbs == true && !cancelFlag {
             DispatchQueue.main.async { ThumbJobs.shared.start(url, name: name) }
@@ -888,12 +906,13 @@ final class Jobs {
         return pop?.titleOfSelectedItem
     }
 
-    /// Is de schijf in de catalogus nog alleen op naam gekend (ID "web:...", van voor de echte volume-ID)?
-    static func nameOnlyID(_ base: URL, _ cand: [String: Any]) -> Bool {
+    /// ID van de schijf in de catalogus met dezelfde naam. "web:..." = nog alleen op naam gekend
+    /// (van voor de echte volume-ID). nil = niet op te vragen.
+    static func candidateUUID(_ base: URL, _ cand: [String: Any]) -> String? {
         guard let id = cand["id"] as? Int,
               let list = (try? API.get(base, "api/disks"))?["list"] as? [[String: Any]],
-              let d = list.first(where: { ($0["id"] as? Int) == id }) else { return false }
-        return (d["uuid"] as? String)?.hasPrefix("web:") == true
+              let d = list.first(where: { ($0["id"] as? Int) == id }) else { return nil }
+        return d["uuid"] as? String
     }
 
     private func confirm(_ title: String, _ text: String, yes: String, no: String) -> Bool {
