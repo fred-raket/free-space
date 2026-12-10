@@ -52,12 +52,12 @@ Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
 ## Versies en release
 
 Bij een nieuwe versie samen ophogen:
-- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 22);
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 23);
 - `free_space/config.yaml`: `version`;
 - `free_space/app/server.py`: `VERSION`;
 - `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
 
-Laatste release: v1.1.0 (de commit "1.1.1" heeft de versienummers nog op 1.1.0 laten staan).
+Laatste release: v1.1.1.
 Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
 cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Space.app" dmg/ && ln -sf /Applications dmg/Applications && hdiutil create -volname "Free Space" -srcfolder dmg -ov -format UDZO ~/Desktop/FreeSpace-mac.dmg && rm -rf dmg

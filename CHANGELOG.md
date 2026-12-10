@@ -1,6 +1,6 @@
 # Wat er veranderd is
 
-## Volgende versie
+## 1.1.1
 
 - **Twee schijven met dezelfde naam worden uit elkaar gehouden.** De Mac-app herkent een schijf nu aan haar eigen ID (de volume-UUID), niet meer aan haar naam.
   - **Waarom:** twee schijven met dezelfde naam (bv. twee keer "Untitled" of twee identieke werkschijven) werden als dezelfde schijf gezien, en de ene overschreef de andere in de catalogus.
