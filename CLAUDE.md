@@ -12,6 +12,7 @@ Open source onder GPL-3.0, repository: https://github.com/fred-raket/free-space
 - Moet Fred zelf iets doen, geef dan de exacte Terminal-regel om te kopiëren.
 - Gratis en open tools, zo weinig mogelijk handwerk.
 - Commit of push pas als Fred erom vraagt. Hij gebruikt ook GitHub Desktop.
+- Geen `Co-Authored-By`-regel (of andere vermelding van Claude) onder commits of pull requests: Fred wil Claude niet als contributor op GitHub.
 
 ## Onderdelen
 
