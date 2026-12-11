@@ -735,8 +735,10 @@ function cardFill(d){
   if(!total) return '';
   const free = v && v.total ? v.free : Math.max(total - (d.total_size || 0), 0);
   const pct = Math.min(100, (total - free) / total * 100);
+  // verwijderde bestanden in de prullenbak op de kaart nemen nog plaats in
+  const trash = v && v.trash > 200e6 ? `<div class="meta" style="color:var(--dim)" title="Plaats die niet in zichtbare bestanden zit: meestal verwijderde bestanden die nog in de prullenbak op de kaart staan. Leeg de prullenbak (Finder) om die plaats vrij te maken.">ca. ${fmtBytes(v.trash)} in de prullenbak op de kaart</div>` : '';
   return `<div class="bar"><i style="width:${pct}%;${pct > 90 ? 'background:var(--warn)' : ''}"></i></div>
-    <div class="meta"><span>${Math.round(pct)}% vol</span><span style="${pct > 90 ? 'color:var(--warn);font-weight:600' : ''}">${fmtBytes(free)} vrij</span></div>`;
+    <div class="meta"><span>${Math.round(pct)}% vol</span><span style="${pct > 90 ? 'color:var(--warn);font-weight:600' : ''}">${fmtBytes(free)} vrij</span></div>${trash}`;
 }
 function diskCard(d){
   if(d.kind === 'kaart'){

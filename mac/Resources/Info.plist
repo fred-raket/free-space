@@ -7,8 +7,8 @@
   <key>CFBundleIdentifier</key><string>be.fredraket.schijfcatalogus</string>
   <key>CFBundleExecutable</key><string>Schijfcatalogus</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1.1</string>
-  <key>CFBundleVersion</key><string>23</string>
+  <key>CFBundleShortVersionString</key><string>1.1.2</string>
+  <key>CFBundleVersion</key><string>24</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleDevelopmentRegion</key><string>nl</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>

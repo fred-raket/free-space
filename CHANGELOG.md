@@ -1,5 +1,16 @@
 # Wat er veranderd is
 
+## 1.1.2
+
+- **Vrije plaats van een kaart of schijf wordt meteen bijgewerkt** na kopiëren, verplaatsen of verwijderen, zolang het venster open is.
+  - **Waarom:** de vrije plaats werd alleen bijgewerkt bij het aansluiten of uitwerpen.
+  - Staan er verwijderde bestanden in de prullenbak op een kaart, dan zie je hoeveel plaats die nog innemen. Leeg de prullenbak om die vrij te maken; Free Space wist zelf nooit iets.
+- **Uitwerpen lukt altijd, ook als Free Space met een schijf bezig is.** Wil je een schijf of kaart uitwerpen (Finder, Schijfhulpprogramma of Terminal), dan stopt Free Space meteen met inlezen en miniaturen maken op die schijf, zodat ze los is. De miniaturen gaan de volgende keer verder waar ze gestopt zijn.
+  - **Waarom:** bij een collega was Free Space lang bezig met miniaturen (meer dan 20.000). De schijf kon dan niet uitgeworpen worden ("in gebruik"), werd er toch uitgetrokken, en daarna moest macOS ze eerst nakijken voor ze weer in de Finder verscheen.
+  - Kopiëren stopt niet vanzelf: dat venster zie je, en daar kan je zelf stoppen.
+- **Meldingen op je telefoon via Home Assistant:** de add-on vindt de verbinding met Home Assistant nu ook als die alleen in een bestand staat, en zegt bij het starten in haar logboek of meldingen werken.
+  - De juiste telefoon wordt ook gevonden als je naam in Free Space verkort is ("Fred" en "Frederik" in Home Assistant), of als er geen telefoon aan je persoon in Home Assistant hangt: dan op de naam van de telefoon (bv. "iPhone van Fred").
+
 ## 1.1.1
 
 - **Twee schijven met dezelfde naam worden uit elkaar gehouden.** De Mac-app herkent een schijf nu aan haar eigen ID (de volume-UUID), niet meer aan haar naam.

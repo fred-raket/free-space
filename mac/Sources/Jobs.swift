@@ -39,6 +39,7 @@ final class Jobs {
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(self, selector: #selector(didMount(_:)), name: NSWorkspace.didMountNotification, object: nil)
         nc.addObserver(self, selector: #selector(didUnmount(_:)), name: NSWorkspace.didUnmountNotification, object: nil)
+        EjectGuard.shared.start()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         dailyTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in self?.dailyCheck() }
         pendingTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.sendPending() }
@@ -83,6 +84,7 @@ final class Jobs {
 
     @objc private func didMount(_ n: Notification) {
         guard let url = n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+        EjectGuard.shared.mounted(url)
         let keys: Set<URLResourceKey> = [.volumeIsInternalKey, .volumeIsLocalKey, .volumeIsReadOnlyKey, .volumeIsRootFileSystemKey, .volumeIsBrowsableKey]
         let v = try? url.resourceValues(forKeys: keys)
         appLog("Aangesloten: \(url.path) intern=\(String(describing: v?.volumeIsInternal)) lokaal=\(String(describing: v?.volumeIsLocal)) alleenLezen=\(String(describing: v?.volumeIsReadOnly)) kaart=\(Jobs.isCard(url)) geschikt=\(Jobs.eligible(url))")
@@ -287,11 +289,14 @@ final class Jobs {
         guard let cat = catalog else { return }
         guard let user = ensureUser(cat) else { return }
         Prefs.setThumbsDone(name, false)       // na een nieuwe indexering kunnen er nieuwe bestanden zijn
-        index(label: name, catalog: cat, info: info, user: user, decision: decision, ejectURL: url) {
-            try Indexer.scan(url, progress: { files, bytes, _ in
-                self.setStatus("\(name): \(Jobs.num(files)) bestanden, \(Jobs.bytes(bytes))")
-            }, cancelled: { self.cancelFlag })
+        EjectGuard.shared.hold(url) {
+            index(label: name, catalog: cat, info: info, user: user, decision: decision, ejectURL: url) {
+                try Indexer.scan(url, progress: { files, bytes, _ in
+                    self.setStatus("\(name): \(Jobs.num(files)) bestanden, \(Jobs.bytes(bytes))")
+                }, cancelled: { self.cancelFlag || EjectGuard.shared.stops(url) })
+            }
         }
+        if EjectGuard.shared.stops(url) { return }
         DispatchQueue.main.async { DiskWatcher.shared.refresh() }
         if sameNameTip && !cancelFlag {
             notify("\(name): andere schijf met dezelfde naam",
@@ -334,7 +339,7 @@ final class Jobs {
         if queued.contains(key) { return }
         queued.insert(key)
         appLog("Kaart \(name): in de rij gezet")
-        cardQueue.async {
+        cardQueue.async { EjectGuard.shared.hold(url) {
             defer { DispatchQueue.main.async { self.queued.remove(key) } }
             self.cardCancel = false
             let setCard: (String) -> Void = { t in DispatchQueue.main.async { self.cardStatus = t; self.changed() } }
@@ -360,7 +365,7 @@ final class Jobs {
             do {
                 appLog("Kaart \(name): inlezen gestart (\(local ? "lokaal op deze Mac" : "via Home Assistant"))")
                 progress("inlezen…")
-                let entries = try Indexer.scan(url, skipDirs: Indexer.cardSkip, progress: { n, _, _ in progress("\(Jobs.num(n)) bestanden") }, cancelled: { self.cardCancel })
+                let entries = try Indexer.scan(url, skipDirs: Indexer.cardSkip, progress: { n, _, _ in progress("\(Jobs.num(n)) bestanden") }, cancelled: { self.cardCancel || EjectGuard.shared.stops(url) })
                 let user = Prefs.userName ?? "?"
                 // grootte en vrije plaats van de kaart (om te zien of ze bijna vol is)
                 let rv = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey])
@@ -377,7 +382,7 @@ final class Jobs {
                 let n = (entries.count + chunk - 1) / chunk
                 _ = try API.upload(target, info: info, user: user, decision: "new", chunks: n, chunk: { i in
                     entries[(i * chunk)..<min((i + 1) * chunk, entries.count)].map { $0.row }
-                }, progress: { _ in }, cancelled: { self.cardCancel })
+                }, progress: { _ in }, cancelled: { self.cardCancel || EjectGuard.shared.stops(url) })
                 appLog("Kaart \(name): \(entries.count) items ingelezen")
                 // wachten tot er uitgerekend is wat al ergens staat (meestal een paar seconden)
                 for _ in 0..<30 {
@@ -388,7 +393,7 @@ final class Jobs {
                 progress("sterren lezen…")
                 var rTargets = [target]
                 if local, let b = cat.baseURL, API.reachable(b) { rTargets.append(b) }
-                CameraRating.send(url, entries: entries, to: rTargets, cancelled: { self.cardCancel })
+                CameraRating.send(url, entries: entries, to: rTargets, cancelled: { self.cardCancel || EjectGuard.shared.stops(url) })
                 DispatchQueue.main.async {
                     let main = (NSApp.delegate as? AppDelegate)?.main
                     main?.openCard(name)
@@ -402,14 +407,14 @@ final class Jobs {
                 let items = CardCheck.mediaItems(url, entries: entries)
                 let ha = local ? [cat.baseURL].compactMap { $0 } : []
                 CardCheck.thumbs(url, items: items, writable: [target], show: { _, _ in }, status: progress,
-                                 cancelled: { self.cardCancel }, later: ha)
+                                 cancelled: { self.cardCancel || EjectGuard.shared.stops(url) }, later: ha)
             } catch is CancelledError {
                 appLog("Kaart \(name): gestopt")
             } catch {
                 appLog("Kaart \(name): fout \(error)")
                 self.notify("Kaart \(name): inlezen mislukt", error.localizedDescription)
             }
-        }
+        } }
     }
 
     // MARK: de Mac zelf
@@ -519,6 +524,10 @@ final class Jobs {
         }
         let entries: [Entry]
         do { entries = try scan() } catch is CancelledError {
+            if let u = ejectURL, EjectGuard.shared.stops(u) {
+                appLog("\(label): uitgeworpen tijdens het inlezen, niets gewijzigd (de volgende keer opnieuw)")
+                return
+            }
             notify("\(label): gestopt", "Er werd niets gewijzigd in de catalogus.")
             return
         } catch {

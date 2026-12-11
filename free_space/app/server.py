@@ -25,7 +25,7 @@ from urllib.parse import urlparse, parse_qs
 
 import catalog
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 PORT = int(os.environ.get("PORT", "8099"))
 # Kopie op een Mac (Mac-app): alleen lezen, alleen bereikbaar op die Mac zelf.
 READONLY = os.environ.get("CATALOG_READONLY") == "1"
@@ -500,8 +500,26 @@ THUMB_DIR = None
 # Kopie op een Mac: waar de echte catalogus staat, en of miniaturen ook op de Mac bewaard worden
 # ---------------------------------------------------------------- meldingen via Home Assistant
 # Als add-on: via de Supervisor (homeassistant_api in config.yaml). Standalone of Docker: HA_URL + HA_TOKEN.
+def supervisor_token():
+    """Sleutel van de Supervisor. Normaal in de omgeving; met de s6-init van het basisbeeld staat ze
+    soms alleen in een bestand (dan zag de server ze niet en werkten meldingen niet)."""
+    tok = os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HASSIO_TOKEN")
+    if tok:
+        return tok.strip()
+    for f in ("/run/s6/container_environment/SUPERVISOR_TOKEN", "/var/run/s6/container_environment/SUPERVISOR_TOKEN",
+              "/run/s6/container_environment/HASSIO_TOKEN"):
+        try:
+            with open(f) as fh:
+                tok = fh.read().strip()
+            if tok:
+                return tok
+        except OSError:
+            pass
+    return None
+
+
 def ha_api():
-    tok = os.environ.get("SUPERVISOR_TOKEN")
+    tok = supervisor_token()
     if tok:
         return "http://supervisor/core/api", tok
     url, tok = (os.environ.get("HA_URL") or "").rstrip("/"), os.environ.get("HA_TOKEN")
@@ -566,7 +584,23 @@ def phone_for(user):
             return svc
     first = norm(user.split()[0])
     hits = [svc for name, svc in persons.items() if norm(name.split()[0]) == first]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) == 1:
+        return hits[0]
+    # verkorte naam: "Fred" in Free Space, "Frederik" in Home Assistant (of omgekeerd)
+    pre = lambda a, b: len(a) >= 3 and len(b) >= 3 and (a.startswith(b) or b.startswith(a))
+    hits = [svc for name, svc in persons.items() if pre(norm(name.split()[0]), first)]
+    if len(hits) == 1:
+        return hits[0]
+    # geen persoon met een telefoon: de naam van de telefoon zelf, bv. notify.mobile_app_iphone_van_fred.
+    # Liefst een telefoon (geen Mac of iPad), en alleen als er precies één past.
+    import re as _re
+    mine = [x for x in svcs if x.startswith("notify.mobile_app_")
+            and any(pre(w, first) for w in _re.split(r"[_\W]+", x.lower()[len("notify.mobile_app_"):]))]
+    phones = [x for x in mine if not _re.search(r"macbook|imac|mac_|ipad|tablet", x)]
+    for lst in (phones, mine):
+        if len(lst) == 1:
+            return lst[0]
+    return None
 
 
 REMOTE = (os.environ.get("CATALOG_REMOTE") or "").rstrip("/")
@@ -1168,6 +1202,8 @@ if __name__ == "__main__":
     log(f"Thumbnails: {thumb_dir()}")
     log(f"Zoekindex: {'ja' if catalog.HAS_FTS else 'nee (gewoon zoeken)'}")
     log(f"Versie {VERSION} - catalogus: {catalog.DB_PATH}")
+    if os.path.exists("/data/options.json"):     # als add-on: kunnen we meldingen sturen via Home Assistant?
+        log("Meldingen via Home Assistant: " + ("ja" if supervisor_token() else "nee, geen SUPERVISOR_TOKEN (staat homeassistant_api: true in config.yaml?)"))
     url = f"http://localhost:{PORT}"
     log(f"Schijfcatalogus draait op poort {PORT}")
     if "--no-browser" not in sys.argv:

@@ -300,6 +300,9 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         web.evaluateJavaScript("window.__scThumbs = \(s); if(window.thumbState) thumbState();", completionHandler: nil)
     }
     private var lastThumbs = "{}"
+    /// Vrije plaats zoals laatst aan de pagina doorgegeven (naam -> bytes), om veranderingen op te merken.
+    private var lastFree: [String: Int64] = [:]
+    private var freeTimer: Timer?
     private var lastOthers = "{}"
 
     /// Knop "Schijf indexeren" in de pagina: een aangesloten schijf kiezen en die inlezen.
@@ -394,6 +397,48 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.pushMounted() }
     }
 
+    /// Vrije plaats van aangesloten kaarten en schijven bijhouden terwijl het venster open is
+    /// (na kopiëren, verplaatsen of de prullenbak legen). Alleen bij een verandering van meer dan 1 MB.
+    func startFreeWatch() {
+        guard freeTimer == nil else { return }
+        freeTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            guard let self = self, self.window?.isVisible == true, !self.lastFree.isEmpty else { return }
+            DispatchQueue.global(qos: .utility).async {
+                let now = Self.freeNow()
+                DispatchQueue.main.async {
+                    let changed = now.keys != self.lastFree.keys
+                        || now.contains { abs($0.value - (self.lastFree[$0.key] ?? 0)) > 1_000_000 }
+                    if changed { self.pushMounted() }
+                }
+            }
+        }
+    }
+
+    /// Plaats op een kaart die niet in zichtbare bestanden zit: vooral verwijderde bestanden in de
+    /// prullenbak op de kaart (.Trashes mag de app niet zelf lezen). Gebruikt min de zichtbare bestanden.
+    static func hiddenUsed(_ vol: URL, free: Int64, total: Int) -> Int64 {
+        guard total > 0 else { return 0 }
+        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileSizeKey, .isRegularFileKey]
+        guard let en = FileManager.default.enumerator(at: vol, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { return 0 }
+        var seen: Int64 = 0, n = 0
+        while let u = en.nextObject() as? URL {
+            n += 1
+            if n > 50000 { return 0 }          // te veel bestanden: niet raden
+            guard let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true else { continue }
+            seen += Int64(v.totalFileAllocatedSize ?? v.fileSize ?? 0)
+        }
+        return max(0, Int64(total) - free - seen)
+    }
+
+    private static func freeNow() -> [String: Int64] {
+        let cards = Set(Jobs.mountedCards())
+        var out: [String: Int64] = [:]
+        for u in Jobs.mountedDisks() + Jobs.mountedCards() {
+            out[cards.contains(u) ? u.lastPathComponent : Jobs.volumeName(u)] = Jobs.freeSpace(u) ?? 0
+        }
+        return out
+    }
+
     /// De pagina laten weten wat er aan deze Mac hangt, hoeveel plaats er vrij is en welke eigen bestemmingen er zijn.
     func pushMounted() {
         let vols = Jobs.mountedDisks() + Jobs.mountedCards()
@@ -408,10 +453,17 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         for u in Jobs.mountedDisks() {
             if let id = (try? u.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString { ids["vol:" + id] = nameOf(u) }
         }
+        var free: [String: Int64] = [:]
         let infos: [[String: Any]] = vols.map { u in
             let v = try? u.resourceValues(forKeys: [.volumeTotalCapacityKey])
-            return ["name": nameOf(u), "free": Jobs.freeSpace(u) ?? 0, "total": v?.volumeTotalCapacity ?? 0]
+            let f = Jobs.freeSpace(u) ?? 0
+            free[nameOf(u)] = f
+            // wat er nog in de prullenbak op de kaart of schijf zit: neemt plaats in tot de prullenbak leeg is
+            let total = v?.volumeTotalCapacity ?? 0
+            return ["name": nameOf(u), "free": f, "total": total, "trash": cards.contains(u) ? Self.hiddenUsed(u, free: f, total: total) : 0]
         }
+        lastFree = free
+        startFreeWatch()
         let cid = CatalogStore.shared.selectedID
         let dests: [[String: Any]] = Prefs.showDest ? Prefs.dests.filter { $0.catalogID == cid }.map { ["id": $0.id, "name": $0.name] } : []
         func js(_ o: Any) -> String {

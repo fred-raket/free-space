@@ -53,12 +53,12 @@ Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
 ## Versies en release
 
 Bij een nieuwe versie samen ophogen:
-- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 23);
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 24);
 - `free_space/config.yaml`: `version`;
 - `free_space/app/server.py`: `VERSION`;
 - `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
 
-Laatste release: v1.1.1.
+Laatste release: v1.1.2.
 Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
 cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Space.app" dmg/ && ln -sf /Applications dmg/Applications && hdiutil create -volname "Free Space" -srcfolder dmg -ov -format UDZO ~/Desktop/FreeSpace-mac.dmg && rm -rf dmg
@@ -85,7 +85,7 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - Venster "Schijf niet aangesloten, sluit nu ... aan" bij slepen naar een schijf die niet aan de Mac hangt (`waitForDisks`).
 - Sorteren in de kolommen (Naam, Datum, Grootte, Soort; `sortItems`, `S.colSort`). Kaarten blijven op opnametijd.
 - Dock-icoon alleen met open venster (optie, standaard uit) en Openen bij inloggen (`SMAppService`).
-- Melding op de telefoon via Home Assistant: service zonder `notify.` wordt nu aangevuld.
+- Melding op de telefoon via Home Assistant: werkte niet (11 december 2026, add-on antwoordde "Geen verbinding met Home Assistant ingesteld", `/api/notify_services` gaf `available: false`). Vermoedelijke oorzaak: `SUPERVISOR_TOKEN` niet in de omgeving van de server (s6-init van het basisbeeld). Fix: `supervisor_token()` in `server.py` leest ook `/run/s6/container_environment/SUPERVISOR_TOKEN`; bij het starten logt de add-on "Meldingen via Home Assistant: ja/nee". In add-on 1.0.35, nog niet bevestigd.
 - Open vraag van Fred: "Downloads toevoegen ging niet": nog niet duidelijk wat hij precies probeerde.
 
 ## Meenemen bij de volgende bouw
@@ -93,6 +93,10 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - GEBOUWD (1.1.1, niet getest door Fred): "aangesloten" op volume-ID (`__scMountedIds` uit `pushMounted`, `diskOn(d)`/`mountName(d)` in de pagina); bij catalogus verwijderen `Prefs.forgetDisks(ofCatalog:)`. De server `PRESENCE` (andere Macs, op naam) is niet veranderd.
 - GEBOUWD (1.1.1): "Plaats kiezen" bij Nieuw project als blad (`Offload.newProject`, `reachableWithoutWaiting`).
 - Twee mappen vergelijken: bovenaan links en rechts is niet duidelijk welke map en welke schijf het is (Fred, 10 december 2026). Nu één kleine grijze regel `disk_name · kind · path` in `head()` van `renderCompare`. Beter: per kant een duidelijke kop met mapnaam groot, schijf (en "niet in de catalogus" bij een map uit Finder) eronder, eventueel "Links"/"Rechts" of A/B, en het volledige pad als tooltip.
+
+- GEBOUWD (niet getest door Fred): stoppen bij uitwerpen (`Eject.swift`, `EjectGuard`: DiskArbitration-goedkeuring bij elk uitwerpen, stopt inlezen/miniaturen/kaart op die schijf, wacht hoogstens 3 s). Getest met een schijfkopie en `diskutil unmount`.
+- Bij het inladen van een kaart ook sorteren kunnen, bv. nieuwste bestanden eerst (Fred, 11 december 2026). Nu blijven kaarten altijd op opnametijd (oudste eerst), zonder keuze.
+- Venster "nieuwe schijf" (`newDiskDialog`, `runModal` in `Jobs.runVolume`) blokkeert de hele rij: op een andere Mac wachtte het 16 uur, intussen werd niets ingelezen (11 december 2026). Venster altijd vooraan, andere schijven intussen laten inlezen, na "Nu niet" een tijd niet meer vragen. Ook: logtekst "inlezen gestart (via Home Assistant)" bij een catalogus alleen op de Mac klopt niet.
 
 ## Gevraagd door nieuwe gebruikers (december 2026, nog niet gebouwd)
 

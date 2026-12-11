@@ -62,6 +62,9 @@ final class ThumbJobs {
         return stopRequested.contains(name)
     }
 
+    /// Gestopt omdat de schijf uitgeworpen wordt (dan ook niet als klaar aanduiden: de volgende keer verder).
+    private func ejecting(_ url: URL) -> Bool { EjectGuard.shared.stops(url) }
+
     private func changed() {
         NotificationCenter.default.post(name: .jobsChanged, object: nil)
     }
@@ -100,6 +103,10 @@ final class ThumbJobs {
     }
 
     private func run(_ url: URL, name: String) {
+        EjectGuard.shared.hold(url) { work(url, name: name) }
+    }
+
+    private func work(_ url: URL, name: String) {
         if shouldStop(name) { DispatchQueue.main.async { self.waiting.remove(name); self.changed() }; return }
         set(name, pct: 0)
         defer { set(name, pct: nil) }
@@ -110,7 +117,7 @@ final class ThumbJobs {
         }
         appLog("Miniaturen \(name): gestart")
         // 1. schijf lezen (namen en groottes), alleen foto's en video's
-        guard let entries = try? Indexer.scan(url, progress: { _, _, _ in }, cancelled: { self.shouldStop(name) }) else {
+        guard let entries = try? Indexer.scan(url, progress: { _, _, _ in }, cancelled: { self.shouldStop(name) || self.ejecting(url) }) else {
             appLog("Miniaturen \(name): schijf lezen mislukt of gestopt")
             return
         }
@@ -152,6 +159,7 @@ final class ThumbJobs {
         }
         for (n, it) in todo.enumerated() {
             if shouldStop(name) { flush(); appLog("Miniaturen \(name): gestopt na \(made)"); return }
+            if ejecting(url) { flush(); appLog("Miniaturen \(name): schijf wordt uitgeworpen, gestopt na \(made) (de volgende keer verder)"); return }
             if n % 50 == 0 && !FileManager.default.fileExists(atPath: url.path) {
                 flush(); appLog("Miniaturen \(name): schijf niet meer aangesloten, gestopt na \(made)"); return
             }
