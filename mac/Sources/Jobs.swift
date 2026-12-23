@@ -44,6 +44,7 @@ final class Jobs {
         dailyTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in self?.dailyCheck() }
         pendingTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.sendPending() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { DiskWatcher.shared.refresh(); self.reportPresence() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { Staging.recover() }     // een kopie die niet afgemaakt is
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if Jobs.mountedCards().isEmpty { self.cleanupCards() } }
         presenceTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.reportPresence() }
         // een kaart die al in de Mac zat toen de app opstartte: ook inlezen
@@ -89,7 +90,7 @@ final class Jobs {
         let v = try? url.resourceValues(forKeys: keys)
         appLog("Aangesloten: \(url.path) intern=\(String(describing: v?.volumeIsInternal)) lokaal=\(String(describing: v?.volumeIsLocal)) alleenLezen=\(String(describing: v?.volumeIsReadOnly)) kaart=\(Jobs.isCard(url)) geschikt=\(Jobs.eligible(url))")
         // even wachten: macOS is soms nog bezig met de schijf
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.volume(url, manual: false); DiskWatcher.shared.refresh(); self.reportPresence() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.volume(url, manual: false); DiskWatcher.shared.refresh(); self.reportPresence(); Staging.recover() }
     }
 
     @objc private func didUnmount(_ n: Notification) {
@@ -464,7 +465,9 @@ final class Jobs {
         var folders: [[String: Any]] = [["name": "Desktop", "label": "Bureaublad", "startIn": "desktop"],
                                          ["name": "Documents", "label": "Documenten", "startIn": "documents"]]
         // de lijst met Macs: van Home Assistant, of anders uit de werkkopie op deze Mac
-        let listBase: URL? = online ? base : (c.keepLocal ? DispatchQueue.main.sync { LocalServer.shared.url(for: c.id) } : nil)
+        // Wacht er nog een wijziging (bv. een map die net toegevoegd is), dan heeft de werkkopie de juiste lijst.
+        let localList = c.keepLocal && pendingCount(c) > 0 ? DispatchQueue.main.sync { LocalServer.shared.url(for: c.id) } : nil
+        let listBase: URL? = localList ?? (online ? base : (c.keepLocal ? DispatchQueue.main.sync { LocalServer.shared.url(for: c.id) } : nil))
         if name == nil && listBase == nil {
             // zonder lijst geen nieuwe naam verzinnen (anders komt dezelfde Mac er twee keer in)
             appLog("Mac bijwerken: naam onbekend en geen catalogus bereikbaar, overgeslagen")

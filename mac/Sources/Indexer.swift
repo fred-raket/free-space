@@ -28,7 +28,7 @@ struct CancelledError: Error {}
 /// Leest een schijf of map in: naam, grootte en datum van elk bestand. Er wordt niets gekopieerd of gewijzigd.
 enum Indexer {
     static let skip: Set<String> = [".Spotlight-V100", ".fseventsd", ".Trashes", ".DocumentRevisions-V100", ".TemporaryItems",
-                                    "$RECYCLE.BIN", "System Volume Information", ".DS_Store", ".apdisk", ".VolumeIcon.icns"]
+                                    "$RECYCLE.BIN", "System Volume Information", ".DS_Store", ".apdisk", ".VolumeIcon.icns", ".freespace-kopie"]
 
     /// Pakketten die macOS als één bestand toont (zelfde lijst als de webpagina en de catalogus).
     static let bundleExt: Set<String> = Set(("fcpbundle app photoslibrary imovielibrary lrlibrary lrdata bundle framework plugin pkg mpkg rtfd "

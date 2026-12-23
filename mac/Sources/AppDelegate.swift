@@ -12,15 +12,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var pendingInvite: String?
     private let catalogMenu = NSMenu(title: "Catalogus")
+    /// Echt stoppen (bijwerken, uitloggen, "Helemaal stoppen"). Anders gaat Free Space naar de achtergrond.
+    var reallyQuit = false
+    private var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         buildMainMenu()
         OwnServer.shared.startAll()
         main = MainWindowController()
-        main.showWindow(nil)
+        // vanzelf gestart bij het inloggen: rustig op de achtergrond, zonder venster
+        let ev = NSAppleEventManager.shared().currentAppleEvent
+        let atLogin = ev?.eventID == AEEventID(kAEOpenApplication)
+            && ev?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        if !atLogin { main.showWindow(nil) }
         if let inv = pendingInvite { pendingInvite = nil; main.pendingJoin = inv }
         buildStatusItem()
-        NSApp.activate(ignoringOtherApps: true)
+        if atLogin { appLog("Gestart bij het inloggen, op de achtergrond"); updateDockIcon() } else { NSApp.activate(ignoringOtherApps: true) }
+        // ook zonder venster gewoon doorwerken: macOS mag de app niet vertragen of zelf afsluiten
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Schijven en kaarten volgen")
+        // de Mac gaat uit of je logt uit: dan nooit tegenhouden
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.reallyQuit = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 120) { self?.reallyQuit = false }      // uitloggen toch geannuleerd
+        }
 
         if !LocalServer.pythonWorks() {
             let a = NSAlert()
@@ -55,6 +69,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } || NSApp.windows.contains { $0.isMiniaturized }
         let want: NSApplication.ActivationPolicy = open ? .regular : .accessory
         if NSApp.activationPolicy() != want { NSApp.setActivationPolicy(want) }
+    }
+
+    /// Cmd+Q of Stop in het Dock: het venster gaat dicht, Free Space werkt door in de menubalk
+    /// (anders worden schijven en kaarten niet meer ingelezen).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // uitloggen, herstarten of uitzetten geeft een reden mee
+        let system = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
+        if reallyQuit || system { return .terminateNow }
+        DispatchQueue.main.async { self.goBackground() }
+        return .terminateCancel
+    }
+
+    @objc func goBackground() {
+        appLog("Venster gesloten, Free Space werkt door op de achtergrond")
+        explainBackground()
+        main.window?.close()
+        updateDockIcon()
+    }
+
+    /// Eén keer uitleggen waar Free Space naartoe is.
+    private func explainBackground() {
+        guard !Prefs.backgroundExplained else { return }
+        Prefs.backgroundExplained = true
+        let a = NSAlert()
+        a.messageText = "Free Space werkt door op de achtergrond"
+        a.informativeText = "Zo worden je schijven en kaarten ingelezen, ook zonder venster. Je vindt Free Space bij het schijf-icoontje bovenaan in de menubalk. Daar kan je het ook helemaal stoppen."
+        a.addButton(withTitle: "OK")
+        var ask = false
+        if #available(macOS 13.0, *), SMAppService.mainApp.status != .enabled {
+            ask = true
+            a.showsSuppressionButton = true
+            a.suppressionButton?.title = "Free Space ook starten als ik inlog"
+            a.suppressionButton?.state = .on
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
+        if ask && a.suppressionButton?.state == .on { toggleLogin() }
+    }
+
+    @objc private func quitCompletely() {
+        let copying = !Offload.shared.status.isEmpty
+        let a = NSAlert()
+        a.messageText = copying ? "Er loopt nog een kopie" : "Free Space helemaal stoppen?"
+        a.informativeText = (copying ? "Als je nu stopt, is de kopie niet af. " : "")
+            + "Schijven en kaarten worden dan niet meer ingelezen tot je Free Space opnieuw opent."
+        a.addButton(withTitle: "Op de achtergrond laten")
+        a.addButton(withTitle: "Helemaal stoppen")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        appLog("Helemaal gestopt")
+        reallyQuit = true
+        NSApp.terminate(nil)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -175,6 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         LocalServer.shared.stop()
         OwnServer.shared.stopAll()
         ProxyServer.shared.stop()
+        if Offload.shared.status.isEmpty { Wrangle.stopDaemon() }
     }
 
     @objc func showWindow() {
@@ -378,6 +445,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mh.state = Prefs.mhlAlways ? .on : .off
         mh.toolTip = "Uit: de controlegetallen staan in de catalogus, er komt niets extra tussen je beelden. Een MHL-rapport maak je dan op vraag, rechts bij een map."
         menu.addItem(mh)
+        if Wrangle.tool != nil {
+            let wr = NSMenuItem(title: "Kopiëren met Wrangle", action: #selector(toggleWrangle), keyEquivalent: "")
+            wr.target = self
+            wr.state = Prefs.useWrangle ? .on : .off
+            wr.toolTip = "Kopiëren gaat via Wrangle van Joenne Spreuwers: naar de schijf en de backup tegelijk, met een tweede controle van de kaart. Alleen bij een hele kaart zet Wrangle een map ascmhl bij de kaartmap. Uit: Free Space kopieert en controleert zelf."
+            menu.addItem(wr)
+        }
         let dk = NSMenuItem(title: "Dock-icoon alleen met open venster", action: #selector(toggleDock), keyEquivalent: "")
         dk.target = self
         dk.state = Prefs.dockOnlyWithWindow ? .on : .off
@@ -425,7 +499,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         fillCatalogMenu(menu, withShortcuts: false)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Stoppen", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "Helemaal stoppen…", action: #selector(quitCompletely), keyEquivalent: "").target = self
     }
 
     private func fillCatalogMenu(_ menu: NSMenu, withShortcuts: Bool) {
@@ -489,6 +563,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func macNow() { Jobs.shared.indexMac(manual: true, fromMenu: true) }
     @objc private func toggleAuto() { Prefs.autoIndex.toggle(); DiskWatcher.shared.refresh() }
     @objc private func toggleCard() { Prefs.autoCard.toggle() }
+    @objc private func toggleWrangle() { Prefs.useWrangle.toggle() }
     @objc private func toggleDest() { Prefs.showDest.toggle(); main.pushMounted() }
     @objc private func removeDest(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
@@ -832,7 +907,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         app.addItem(.separator())
         app.addItem(withTitle: "Verberg Free Space", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(.separator())
-        app.addItem(withTitle: "Stop Free Space", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "Sluiten en doorwerken op de achtergrond", action: #selector(goBackground), keyEquivalent: "q").target = self
 
         let edit = sub("Wijzig")
         edit.addItem(withTitle: "Herstel", action: Selector(("undo:")), keyEquivalent: "z")

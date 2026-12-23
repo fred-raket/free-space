@@ -1,5 +1,43 @@
 # Wat er veranderd is
 
+## 1.2.0
+
+- **Kopiëren met Wrangle.** Alles wat Free Space kopieert (hele kaart, losse bestanden, mappen, submap per camera, slepen en verplaatsen naar een andere schijf) gaat nu via [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers, dat in de app zit.
+  - **Waarom:** nog veiliger kopiëren. Wrangle leest de kaart één keer en schrijft naar de schijf en de backup tegelijk, schrijft door tot op de schijf (`F_FULLFSYNC`), leest elke kopie terug zonder cache, leest de kaart een tweede keer, en zegt pas "veilig om te formatteren" bij twee gecontroleerde kopieën op aparte schijven.
+  - Losse bestanden en mappen komen precies waar ze altijd kwamen, zonder extra mappen. Wrangle kopieert en controleert eerst naar een tijdelijke, verborgen map (`.freespace-kopie`) op dezelfde schijf, daarna krijgt elk bestand zijn plek door het te hernoemen. Er wordt nooit iets overschreven.
+  - **Onderbroken kopie gaat vanzelf verder:** valt de app of de Mac uit, of gaat de kaart er te vroeg uit, dan maakt Free Space de kopie af zodra alles weer aangesloten is.
+  - **Hele kaart:** bij een kaart staat rechts nu **Hele kaart**, met de gewone knoppen. De kaart komt als één map met de naam van de kaart in de mediamap, met de mappen zoals op de kaart. Een tweede kaart met dezelfde naam komt ernaast (bv. `EOS_DIGITAL_2`), nooit door elkaar.
+  - Alleen bij een hele kaart zet Wrangle een map `ascmhl` bij de kaartmap. De controlegetallen (xxHash64, dezelfde als die van Free Space) gaan ook naar de catalogus.
+  - Kan Wrangle iets niet kopiëren, dan doet Free Space het zelf zoals voorheen, ook gecontroleerd. Uitzetten kan in het menu: **Kopiëren met Wrangle**.
+- **Een RED-clip die er al staat, wordt herkend en overgeslagen.**
+  - **Waarom:** de map van de clip kreeg de datum van het kopiëren, zodat dezelfde clip een tweede keer in een submap terechtkwam.
+- **Free Space werkt door als je het sluit.** Cmd+Q, Stop in het Dock of het venster sluiten: het venster en het Dock-icoon gaan weg, Free Space blijft werken via het icoontje in de menubalk. Helemaal stoppen kan alleen nog daar, met **Helemaal stoppen…**.
+  - **Waarom:** wie de app afsloot, had geen indexering meer: schijven en kaarten werden niet ingelezen.
+  - De eerste keer legt een venster dit uit en kan je Free Space ook laten starten bij het inloggen. Het start dan op de achtergrond, zonder venster. Uitloggen, herstarten en bijwerken blijven gewoon werken.
+  - "Dock-icoon alleen met open venster" staat nu standaard aan.
+- **Eigen achtergrondkleur.** Bij de huisstijl (instellingen en welkomstscherm) kies je naast de hoofdkleur ook de achtergrond: donker van Free Space of een eigen kleur (kleurcode of kleurvenster met pipet).
+  - **Waarom:** gevraagd door Fred: niet alleen de knoppen, ook de achtergrond in de kleuren van het bedrijf.
+  - Panelen en randen volgen de achtergrond. Bij een lichte achtergrond worden de letters vanzelf donker, en de hoofdkleur wordt zo nodig donkerder zodat ze leesbaar blijft.
+  - In de Mac-app krijgt de balk bovenaan dezelfde kleur. Iedereen in de catalogus ziet dezelfde achtergrond.
+- **Nieuw project: twee knoppen, locatie 1 en locatie 2 (backup).** Voor allebei kies je zelf de map. Je ziet de schijf, de map en de vrije plaats voor je op Kopiëren klikt.
+  - **Waarom:** de backup was een vinkje met een keuzelijst en de eerste plaats een knop, en bij de backup kon je alleen een schijf kiezen, geen map. Een backup op de Mac kwam zo in de thuismap.
+- **De voortgang van een kopie zie je ook in het hoofdvenster:** een rondje bij de schijf waar de kopie naartoe gaat, en een regel onderaan. Klik erop en het kopieervenster komt terug naar voren.
+  - Het kopieervenster sluiten verbergt het alleen, de kopie loopt door. Stoppen kan met de knop **Stoppen**.
+  - **Waarom:** gevraagd door Fred. Stond het kopieervenster achter andere vensters, dan zag je niet hoever de kopie was. En sluiten stopte de kopie.
+- **De vrije plaats van een schijf klopt.** Je ziet wat er echt vrij is: van de schijf zelf als ze aangesloten is, anders van het laatste inlezen. Neemt er iets plaats in dat niet ingelezen wordt, dan staat dat eronder ("+ 174 GB niet in de catalogus"). Ook "Bijna vol" en "Waar past een project?" rekenen hiermee.
+  - **Waarom:** de app telde de ingelezen bestanden op en trok die af van de grootte. Een volle prullenbak van Windows leek zo vrije plaats: 176 GB in plaats van 2,3 GB.
+  - Alleen bij schijven die in de browser ingelezen zijn, blijft het een schatting ("ca.").
+- **Nieuw project stelt bij een map of hele kaart de datum van de oudste opname voor.**
+  - **Waarom:** het was de datum van de map op de kaart, en die kan weken later zijn.
+- **Mac nu bijwerken** staat nu ook rechts als je op je eigen Mac klikt, en doet hetzelfde als in het menu.
+  - **Waarom:** daar stond "Mac opnieuw indexeren", en die knop vroeg in de app om een schijf te kiezen en weigerde dan je Mac.
+- **Map toevoegen bij je Mac werkt nu ook in de app.** Je kiest een map uit je thuismap, bv. Downloads, in een gewoon Finder-venster.
+  - **Waarom:** de app vroeg om een schijf te kiezen en weigerde dan je Mac.
+- **Een kaart verdwijnt niet meer uit de lijst terwijl ze nog in de Mac zit.**
+  - **Waarom:** bij het starten haalt de app een nieuwe kopie van de catalogus op. Werd er intussen een kaart ingelezen, dan kwam die kopie eroverheen en was de kaart weg uit de lijst.
+- Het venster "nieuwe versie" toont de nieuwigheden als gewone tekst: alleen de koppen, zonder sterretjes of andere opmaaktekens.
+  - **Waarom:** de releasetekst van GitHub verscheen met `**` en `-` in het venster.
+
 ## 1.1.2
 
 - **Vrije plaats van een kaart of schijf wordt meteen bijgewerkt** na kopiëren, verplaatsen of verwijderen, zolang het venster open is.

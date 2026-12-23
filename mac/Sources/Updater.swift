@@ -15,6 +15,31 @@ final class Updater {
 
     struct Release { let version: String; let notes: String; let dmg: URL; let page: URL? }
 
+    /// De releasetekst van GitHub (Markdown) als gewone tekst voor het venster:
+    /// alleen de hoofdpunten (bij een vetgedrukte kop alleen die kop), zonder sterretjes, kopjes, links of de regel over downloads.
+    static func plain(_ md: String) -> String {
+        var out: [String] = []
+        for raw in md.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n") {
+            if raw.hasPrefix(" ") || raw.hasPrefix("\t") { continue }          // uitleg onder een punt: overslaan
+            var t = raw.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty || t.hasPrefix("#") || t.lowercased().hasPrefix("**downloads") { continue }
+            // punt met een vetgedrukte kop: alleen die kop (de uitleg erachter staat op GitHub)
+            if t.hasPrefix("- **"), let end = t.range(of: "**", range: t.index(t.startIndex, offsetBy: 4)..<t.endIndex) {
+                t = "- " + t[t.index(t.startIndex, offsetBy: 4)..<end.lowerBound].trimmingCharacters(in: CharacterSet(charactersIn: ":. "))
+            }
+            t = t.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "__", with: "").replacingOccurrences(of: "`", with: "")
+            t = t.replacingOccurrences(of: "\\[([^\\]]*)\\]\\([^)]*\\)", with: "$1", options: .regularExpression)
+            if t.hasPrefix("- ") || t.hasPrefix("* ") { t = "• " + t.dropFirst(2) }
+            out.append(t)
+        }
+        var text = ""
+        for l in out {
+            if text.count + l.count > 600 { text += "\n…"; break }
+            text += (text.isEmpty ? "" : "\n") + l
+        }
+        return text
+    }
+
     /// Bij het opstarten en daarna elke dag stil kijken.
     func start() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self.check(manual: false) }
@@ -113,8 +138,7 @@ final class Updater {
     private func offer(_ r: Release, sheetOn w: NSWindow? = nil) {
         let a = NSAlert()
         a.messageText = "Free Space \(r.version) is er"
-        var notes = r.notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        if notes.count > 600 { notes = String(notes.prefix(600)) + " …" }
+        let notes = Self.plain(r.notes)
         a.informativeText = "Je gebruikt versie \(appVersion).\(notes.isEmpty ? "" : "\n\n" + notes)\n\nBijwerken duurt een halve minuut. Free Space start daarna vanzelf opnieuw. Je catalogi en instellingen blijven gewoon staan."
         a.addButton(withTitle: "Nu bijwerken")
         a.addButton(withTitle: "Later")
@@ -210,7 +234,10 @@ final class Updater {
             DispatchQueue.main.async { self.busy = false; self.alert("Bijwerken mislukt", error.localizedDescription) }
             return
         }
-        DispatchQueue.main.async { NSApp.terminate(nil) }
+        DispatchQueue.main.async {
+            (NSApp.delegate as? AppDelegate)?.reallyQuit = true
+            NSApp.terminate(nil)
+        }
     }
 
     @discardableResult

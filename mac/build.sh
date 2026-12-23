@@ -30,6 +30,16 @@ cp Resources/Info.plist "$APP/Contents/"
 if [ -d server ]; then SRV=server; else SRV=../free_space/app; fi
 cp -R "$SRV" "$APP/Contents/Resources/server"
 rm -rf "$APP/Contents/Resources/server/__pycache__"
+# Wrangle meeleveren (van Joenne Spreuwers, MPL-2.0): een map met wrangle en wrangled (op GitHub de officiële versie van Joenne).
+# Zelf:  WRANGLE_DIR=~/.cargo/bin bash build.sh   (dan alleen voor de eigen soort Mac)
+if [ -n "$WRANGLE_DIR" ] && [ -x "$WRANGLE_DIR/wrangle" ] && [ -x "$WRANGLE_DIR/wrangled" ]; then
+  mkdir -p "$APP/Contents/Resources/wrangle"
+  cp "$WRANGLE_DIR/wrangle" "$WRANGLE_DIR/wrangled" "$APP/Contents/Resources/wrangle/"
+  [ -f "$WRANGLE_DIR/LICENSE" ] && cp "$WRANGLE_DIR/LICENSE" "$APP/Contents/Resources/wrangle/LICENSE"
+  cp Resources/wrangle-NOTICE.txt "$APP/Contents/Resources/wrangle/NOTICE.txt"
+  codesign --force --sign - "$APP/Contents/Resources/wrangle/wrangle" "$APP/Contents/Resources/wrangle/wrangled" 2>&1
+  echo "  Wrangle meegeleverd: $("$APP/Contents/Resources/wrangle/wrangle" --version 2>/dev/null)"
+fi
 # Python meeleveren, zodat Free Space ook werkt op een Mac zonder Command Line Tools.
 # Gebeurt altijd op GitHub; zelf bouwen met Python erbij:  BUNDLE_PYTHON=1 bash build.sh
 if [ -n "$GITHUB_ACTIONS" ] || [ -n "$BUNDLE_PYTHON" ]; then

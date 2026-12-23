@@ -15,10 +15,20 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Wrangle ophalen (Joenne Spreuwers, MPL-2.0), officiële versie voor Apple Silicon en Intel
+        env:
+          V: "0.4.0"
+          SHA: f465e27e233d6970037fc49ae5e2a640758aeb5122c49c0ce2f347fb446732f2
+        run: |
+          curl -fsSL --retry 3 "https://github.com/joennespreuwers/wrangle/releases/download/v$V/wrangle-v$V-universal-apple-darwin.tar.gz" -o wrangle.tar.gz
+          echo "$SHA  wrangle.tar.gz" | shasum -a 256 -c
+          mkdir -p wrangle-bin
+          tar -xzf wrangle.tar.gz -C wrangle-bin --strip-components 1
+          wrangle-bin/wrangle --version
       - name: App bouwen
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: cd mac && bash build.sh
+        run: cd mac && WRANGLE_DIR="$GITHUB_WORKSPACE/wrangle-bin" bash build.sh
       - name: DMG maken
         run: |
           mkdir -p dmg

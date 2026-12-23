@@ -25,7 +25,7 @@ from urllib.parse import urlparse, parse_qs
 
 import catalog
 
-VERSION = "1.1.2"
+VERSION = "1.2.0"
 PORT = int(os.environ.get("PORT", "8099"))
 # Kopie op een Mac (Mac-app): alleen lezen, alleen bereikbaar op die Mac zelf.
 READONLY = os.environ.get("CATALOG_READONLY") == "1"
@@ -826,6 +826,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(wipe_check(int(q["disk"])))
         if p == "/api/folders_status":
             return self.send_json(catalog.folder_status(con, int(q["disk"])))
+        if p == "/api/first_shot":
+            return self.send_json({"mtime": catalog.first_shot(con, int(q["disk"]), q.get("path", "/"))})
         if p == "/api/entry_at":
             # een map die in Finder gekozen werd: welke map in de catalogus is dat?
             path = "/" + q.get("path", "").strip("/")

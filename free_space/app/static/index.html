@@ -82,7 +82,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!impor
 /* in de Mac-app: rijen slepen in plaats van tekst selecteren (WebKit) */
 .row[draggable="true"]{-webkit-user-drag:element}
 #cols{-webkit-user-select:none;user-select:none}
-.row:hover{background:#252528}
+.row:hover{background:var(--panel2)}
 .row.sel{background:var(--accent-d)}
 .row.sel .nm{color:#ffffff}
 .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
@@ -140,6 +140,13 @@ label.bkon input{accent-color:var(--accent);margin:0}
 .disk .tb:hover{background:#30d158;color:#062a12}
 .disk .tb.run{background:#30d158;color:#062a12}
 .disk .tb.done{border-color:var(--line2);color:var(--muted)}
+.cpslot{display:inline-flex;flex:none}
+.cpslot:not(:empty) + .cap{display:none}
+.cpring{border:none;background:transparent;color:var(--accent);cursor:pointer;padding:1px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
+.cpring:hover{background:var(--panel2)}
+.cpring.ok{color:var(--ok)} .cpring.bad{color:var(--warn)}
+#ftCopy button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
+#ftCopy button:hover{text-decoration:underline}
 .disk .ej{border:none;background:transparent;color:var(--muted);cursor:pointer;padding:2px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
 .disk .ej:hover{color:var(--text);background:var(--line2)}
 @media (max-width:900px){.htiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -151,7 +158,7 @@ label.bkon input{accent-color:var(--accent);margin:0}
 .results{overflow:auto;flex:1}
 table{width:100%;border-collapse:collapse}
 th{position:sticky;top:0;background:var(--bg);text-align:left;font-weight:500;color:var(--dim);font-size:11.5px;padding:8px 12px;border-bottom:1px solid var(--line)}
-td{padding:7px 12px;border-bottom:1px solid #1f1f22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+td{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
 tr.r:hover td{background:#1a1a1d;cursor:default}
 tr.r.sel td{background:var(--accent-d)}
 .ptag{cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
@@ -317,7 +324,7 @@ input:focus,select:focus{border-color:var(--accent)}
 .mhead{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;margin:18px 6px 6px}
 .mhead::after{content:"";flex:1;height:1px;background:var(--line)}
 .prow{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:default}
-.prow:hover{background:#252528}
+.prow:hover{background:var(--panel2)}
 .prow.sel{background:var(--accent-d)}
 .prow .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prow.gone .nm{color:var(--dim);text-decoration:line-through}
@@ -333,6 +340,15 @@ input:focus,select:focus{border-color:var(--accent)}
 .pres .t{flex:1;min-width:0}
 .pres small{display:block;color:var(--muted);font-size:11.5px}
 .kbtn{display:flex;gap:8px}
+#nplaces{display:flex;gap:8px}
+.nplace{flex:1;min-width:0;position:relative}
+.nplace .npb{width:100%;height:100%;min-height:62px;padding:9px 12px;text-align:left;border-radius:9px;border:1px dashed var(--line2);background:var(--panel2);cursor:pointer;display:flex;flex-direction:column;gap:3px;justify-content:center}
+.nplace.on .npb{border:1px solid var(--accent)}
+.nplace .npb:hover{border-color:var(--accent)}
+.nplace small{color:var(--dim);font-size:11.5px;font-weight:400}
+.nplace .npf{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;color:var(--muted)}
+.nplace b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.nplace .npx{position:absolute;top:6px;right:6px;width:22px;height:22px;border:0;background:none;color:var(--dim);cursor:pointer}
 .kbtn button{flex:1;height:44px;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);cursor:pointer;font-weight:600}
 .kbtn button.on{border-color:var(--accent);background:var(--accent-d);color:#ffffff}
 .pairrow{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:center;padding:12px 14px;border:1px solid var(--line2);background:var(--panel);border-radius:10px;margin-bottom:8px;cursor:pointer}
@@ -360,7 +376,7 @@ input:focus,select:focus{border-color:var(--accent)}
 .dblock .dh .dt{margin-left:auto;color:var(--dim);font-weight:400;font-size:11.5px}
 .dcopy{display:flex;align-items:center;gap:9px;padding:5px 6px;border-radius:6px}
 .dcopy[data-e]{cursor:pointer}
-.dcopy[data-e]:hover{background:#252528}
+.dcopy[data-e]:hover{background:var(--panel2)}
 .dcopy .dn{flex:1}
 .dcopy .dm{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .dst{display:flex;align-items:center;gap:10px;margin-top:6px;padding:6px 9px;border-radius:7px;font-size:12.5px}
@@ -374,7 +390,7 @@ input:focus,select:focus{border-color:var(--accent)}
 .fsec h3 .tot{margin-left:auto;color:var(--muted);font-weight:400;font-size:12.5px}
 .fsec.g h3{color:#9be8c4}.fsec.b h3{color:#9cc8ff}.fsec.o h3{color:#ffffff}.fsec.r h3{color:#ffb4a8}
 .frow{display:flex;align-items:center;gap:10px;padding:7px 9px;border:1px solid var(--line);background:var(--panel);border-radius:8px;margin-bottom:5px;cursor:pointer}
-.frow:hover{border-color:var(--line2);background:#252528}
+.frow:hover{border-color:var(--line2);background:var(--panel2)}
 .frow .fp{flex:1;min-width:0}
 .frow .fp b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frow .fp small{display:block;color:var(--dim);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -425,13 +441,13 @@ input:focus,select:focus{border-color:var(--accent)}
 .dsep span::first-letter{text-transform:uppercase}
 .dsep:first-child{margin-top:2px}
 .dsep::after{content:"";flex:1;height:1px;background:var(--line)}
-.row.msel .nm{color:#fff}
+.row.msel .nm{color:var(--text)}
 .selbox{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:12px;margin:10px 0}
 .selbox b{color:var(--text)}
 .acts{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .cplist{max-height:340px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px}
 .cprow{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
-.cprow:hover{background:#252528}
+.cprow:hover{background:var(--panel2)}
 .cprow.off{opacity:.45;cursor:default}
 .cprow .pn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cprow small{color:var(--dim)}
@@ -440,7 +456,7 @@ input:focus,select:focus{border-color:var(--accent)}
 /* kopie op de Mac (alleen lezen): niets wijzigen */
 body.ro #btnIndex, body.ro .rw{display:none!important}
 body.ro .capsel{pointer-events:none;opacity:.7}
-.lrow{display:flex;gap:10px;padding:4px 2px;cursor:pointer;border-bottom:1px solid #1f1f22}
+.lrow{display:flex;gap:10px;padding:4px 2px;cursor:pointer;border-bottom:1px solid var(--line)}
 .lrow:hover{color:var(--text)}
 .lrow span:first-child{flex:1;word-break:break-all}
 .lrow small{display:block;color:var(--dim);font-family:inherit}
@@ -479,6 +495,19 @@ body.ro .capsel{pointer-events:none;opacity:.7}
   .inspector{padding:12px 16px 30px}
   .thumb{height:200px}
 }
+/* eigen achtergrond (huisstijl): vaste donkere kleuren volgen de achtergrond */
+html.custombg .ob{background:var(--bg)}
+html.custombg .ob-card{background:var(--panel)}
+html.custombg .ob-choice.on{background:var(--accent-soft)}
+html.custombg tr.r:hover td{background:var(--panel2)}
+html.custombg .thumb{background:var(--panel2)}
+html.custombg ::-webkit-scrollbar-thumb{background:var(--line2)}
+html.custombg .timg{background:var(--panel)}
+html.lightbg .row.msel{background:#cfe3f7}
+html.lightbg .warnbox,html.lightbg .dst.r{background:#fde8e4;border-color:#f3b8ad;color:#8a2a1c}
+html.lightbg .okbox,html.lightbg .dst.g{background:#e2f5ec;border-color:#a8dcc3;color:#17603f}
+html.lightbg .dst.o{background:#dff3f4;color:#0b4f55}
+html.lightbg .modal-bg{background:#0005}
 </style>
 </head>
 <body>
@@ -525,7 +554,7 @@ body.ro .capsel{pointer-events:none;opacity:.7}
 
   <section class="inspector"><button class="mback" id="mbackDetail" style="padding-left:0">‹ Terug</button><div id="insp"></div></section>
 
-  <footer><span id="ftTotal"></span><span id="ftJob"></span><div class="spacer"></div><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Alleen-lezen catalogus · schijven worden nooit gewijzigd</span></footer>
+  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><div class="spacer"></div><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Alleen-lezen catalogus · schijven worden nooit gewijzigd</span></footer>
 </div>
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
@@ -604,7 +633,7 @@ document.querySelectorAll('#tabs .tab').forEach(t => t.onclick = () => {
 const natCmp = (a, b) => String(a || '').localeCompare(String(b || ''), 'nl', {numeric: true, sensitivity: 'base'});
 const dsortHow = () => localStorage.getItem('sideSort') === 'free' ? 'free' : 'name';
 function sortDisks(list){
-  const free = d => { const f = freeNow(d); return f == null ? -1 : f; };
+  const free = d => { const f = freeOf(d); return f == null ? -1 : f; };
   const cmp = dsortHow() === 'free' ? (a, b) => free(b) - free(a) || natCmp(a.name, b.name) : (a, b) => natCmp(a.name, b.name);
   return list.slice().sort(cmp);
 }
@@ -717,6 +746,32 @@ window.thumbState = () => {
   const big = $('#thumbBig');
   if(big) big.textContent = thumbLabel(big.dataset.tn, true);
 };
+// kopie bezig naar deze schijf: rondje met de voortgang, klik = het kopieervenster terug naar voren
+const copyKey = d => d.live || (d.kind === 'intern' && d.name === (window.__scPrefs || {}).mac) ? '@mac' : diskOn(d) ? mountName(d) : '';
+function copyOf(key){
+  const l = (window.__scCopies || []).filter(c => c.disks.includes(key));
+  return l.find(c => !c.done && c.pct > 0) || l.find(c => !c.done) || l[l.length - 1];
+}
+function copyRing(c){
+  if(!c) return '';
+  const tip = c.done ? (c.ok ? `Kopie naar ${c.title} is klaar` : `Kopie naar ${c.title}: niet alles is gelukt`) : `Kopiëren naar ${c.title}: ${c.pct}%`;
+  const len = 2 * Math.PI * 7;
+  return `<button class="cpring ${c.done ? (c.ok ? 'ok' : 'bad') : ''}" data-copy="${c.id}" title="${esc(tip)}. Klik voor het kopieervenster." aria-label="${esc(tip)}">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="var(--line2)" stroke-width="2.5"/>
+    <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" transform="rotate(-90 9 9)" stroke-dasharray="${(len * (c.done ? 100 : Math.max(c.pct, 2)) / 100).toFixed(1)} ${len.toFixed(1)}"/>
+    ${c.done ? (c.ok ? '<path d="M6 9.2 8.2 11.3 12 7" stroke="currentColor" stroke-width="1.6"/>' : '<path d="M9 5.5v4M9 12v.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>') : ''}</svg></button>`;
+}
+const copySlot = d => { const k = inMacApp() ? copyKey(d) : ''; return k ? `<span class="cpslot" data-ck="${esc(k)}">${copyRing(copyOf(k))}</span>` : ''; };
+// de app meldt de voortgang: alleen de rondjes en de regel onderaan bijwerken
+window.copyState = () => {
+  document.querySelectorAll('.cpslot').forEach(s => { s.innerHTML = copyRing(copyOf(s.dataset.ck)); });
+  const l = window.__scCopies || [], c = l.find(x => !x.done && x.pct > 0) || l.find(x => !x.done) || l[l.length - 1];
+  $('#ftCopy').innerHTML = c ? `<button data-copy="${c.id}">${c.done ? (c.ok ? 'Kopie klaar' : 'Kopie: niet alles gelukt') + ': ' + esc(c.title) : `Kopiëren naar ${esc(c.title)}: ${c.pct}%`}</button>` : '';
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-copy]');
+  if(b){ e.stopPropagation(); e.preventDefault(); appPost({cmd: 'showCopy', id: +b.dataset.copy}); }
+}, true);
 function ejectBtn(d){
   return inMacApp() && d.kind !== 'intern' && diskOn(d) ? `<button class="ej" data-ej="${esc(mountName(d))}" title="${esc(d.name)} uitwerpen">${EJECT}</button>` : '';
 }
@@ -751,24 +806,24 @@ function diskCard(d){
   }
   if(d.live){
     return `<div class="disk ${S.disk && S.disk.id===d.id ? 'sel':''}" data-id="${d.id}">
-      <div class="top"><span class="dot"></span><span class="nm">${esc(d.name)}</span></div>
+      <div class="top"><span class="dot"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}</div>
       <div class="status" style="margin-top:6px">Live van deze Mac · niet ingelezen</div>
     </div>`;
   }
   if(d.kind === 'intern'){
     return `<div class="disk ${S.disk && S.disk.id===d.id ? 'sel':''}" data-id="${d.id}">
-      <div class="top"><span class="dot"></span><span class="nm">${esc(d.name)}</span></div>
+      <div class="top"><span class="dot"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}</div>
       <div class="meta" style="margin-top:6px"><span>${fmtBytes(d.total_size)} in ${macFolders(d).length} mappen</span></div>
       <div class="status">${d.file_count ? num(d.file_count) + ' ' + (d.file_count===1?'bestand':'bestanden') : '<b style="color:var(--text)">leeg</b>'} · ${ago(d.last_indexed)}${d.indexed_by ? ' door '+esc(d.indexed_by):''}</div>
     </div>`;
   }
-  const used = d.capacity ? Math.min(100, (d.total_size||0) / d.capacity * 100) : 0;
-  const free = d.capacity ? Math.max(d.capacity - (d.total_size||0), 0) : null;
+  const used = Math.min(100, fullPct(d)), free = freeOf(d), extra = hiddenOf(d);
   return `<div class="disk ${S.disk && S.disk.id===d.id ? 'sel':''}" data-id="${d.id}" data-other="${presentMac(d) ? 1 : 0}">
-    <div class="top"><span class="dot ${d.online || presentMac(d) ? 'on' : ''}"></span><span class="nm">${esc(d.name)}</span><span style="color:var(--dim);font-size:11.5px">${d.capacity ? fmtBytes(d.capacity) : ''}</span>${thumbBtn(d)}${ejectBtn(d)}</div>
+    <div class="top"><span class="dot ${d.online || presentMac(d) ? 'on' : ''}"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}<span class="cap" style="color:var(--dim);font-size:11.5px">${d.capacity ? fmtBytes(d.capacity) : ''}</span>${thumbBtn(d)}${ejectBtn(d)}</div>
     ${presentMac(d) ? `<div class="status" style="color:var(--ok);margin:-2px 0 4px">aan ${esc(presentMac(d))}</div>` : ''}
     <div class="bar">${d.capacity ? `<i style="width:${used}%;${used>90?'background:var(--warn)':''}"></i>` : ''}</div>
-    <div class="meta"><span>${fmtBytes(d.total_size)} gebruikt</span><span>${free != null ? 'ca. ' + fmtBytes(free) + ' vrij' : 'grootte onbekend'}</span></div>
+    <div class="meta"><span>${fmtBytes(d.total_size)} gebruikt</span><span>${free != null ? freeText(d) : 'grootte onbekend'}</span></div>
+    ${extra ? `<div class="status" title="${HIDDEN_TIP}">+ ${fmtBytes(extra)} niet in de catalogus</div>` : ''}
     <div class="status">${d.file_count ? num(d.file_count) + ' ' + (d.file_count===1?'bestand':'bestanden') : '<b style="color:var(--text)">leeg</b>'} · ${ago(d.last_indexed)}${d.indexed_by ? ' door '+esc(d.indexed_by):''}</div>
   </div>`;
 }
@@ -790,8 +845,29 @@ function welcome(){
 
 // ---------------------------------------------------------------- startpagina
 const STORE_KINDS = ['ssd', 'hdd'];
-const freeOf = d => d.capacity ? Math.max(d.capacity - (d.total_size || 0), 0) : null;
-const fullPct = d => d.capacity ? (d.total_size || 0) / d.capacity * 100 : 0;
+// Vrije plaats: van de echte schijf als ze aan deze Mac hangt, anders zoals macOS ze gaf bij het laatste inlezen.
+// Alleen als dat niet gekend is (ingelezen in de browser): grootte min wat erop staat, met "ca." ervoor.
+const volOf = d => diskOn(d) ? (window.__scVolumes || []).find(x => x.total && x.name === mountName(d)) : null;
+const freeSure = d => !!volOf(d) || (!!d.capacity && d.free != null);
+function freeOf(d){
+  const v = volOf(d);
+  if(v) return v.free;
+  if(!d.capacity) return null;
+  const est = Math.max(d.capacity - (d.total_size || 0), 0);
+  return d.free != null ? Math.min(d.free, est) : est;
+}
+function fullPct(d){
+  const v = volOf(d), total = v ? v.total : d.capacity;
+  return total ? (total - freeOf(d)) / total * 100 : 0;
+}
+const freeText = d => (freeSure(d) ? '' : 'ca. ') + fmtBytes(freeOf(d)) + ' vrij';
+// wat wel plaats inneemt maar niet ingelezen wordt (allebei van het laatste inlezen); een klein verschil is normaal
+const HIDDEN_TIP = 'Neemt plaats in, maar staat niet in de catalogus: meestal een prullenbak (ook die van Windows) of verborgen mappen, en wat plaats die de schijfindeling zelf nodig heeft.';
+function hiddenOf(d){
+  if(!d.capacity || d.free == null) return 0;
+  const x = d.capacity - d.free - (d.total_size || 0);
+  return x > 10e9 && x > d.capacity * 0.01 ? x : 0;
+}
 const ICON = n => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${n}</svg>`;
 const HOME_ICONS = {
   fit: ICON('<path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/>'),
@@ -815,7 +891,7 @@ function renderHome(){
   const cards = ds.filter(d => d.kind === 'kaart' && diskMounted(d.name));
   const tile = (id, icon, title, sub, extra, cls) => `<button class="htile ${cls || ''}" id="${id}"><span class="hic">${icon}</span><b>${title}</b><span class="hsub">${sub}</span>${extra ? `<span class="hx">${extra}</span>` : ''}</button>`;
   let tiles = cards.map(d => tile('hcard' + d.id, HOME_ICONS.card, esc(d.name), 'Kaart is aangesloten', `${num(d.file_count || 0)} bestanden`, 'hot')).join('');
-  const ssdFree = store.filter(d => d.kind === 'ssd').map(freeNow).filter(x => x != null);
+  const ssdFree = store.filter(d => d.kind === 'ssd').map(freeOf).filter(x => x != null);
   tiles += tile('hfit', HOME_ICONS.fit, 'Waar past een project?', 'SSD\'s en HDD\'s met de meeste vrije plaats eerst', ssdFree.length ? 'Meeste: ' + fmtBytes(Math.max(...ssdFree)) + ' vrij' : '');
   tiles += tile('hfull', HOME_ICONS.full, 'Bijna vol', 'Schijven die voor meer dan 90% vol zijn', full.length ? `<span style="color:var(--warn)">${full.length} ${full.length === 1 ? 'schijf' : 'schijven'}</span>` : 'Geen');
   tiles += tile('hdup', HOME_ICONS.dup, 'Wat staat er dubbel?', 'Plaats terugwinnen', '');
@@ -843,19 +919,13 @@ function renderHome(){
 function diskRowHtml(d, right){
   const pct = d.capacity ? Math.round(fullPct(d)) : null;
   return `<div class="lrow" data-id="${d.id}"><span><b style="color:var(--text)">${esc(d.name)}</b> <span class="kindtag">${KIND(d.kind)}</span>
-    <small>${d.capacity ? `${fmtBytes(d.total_size)} van ${fmtBytes(d.capacity)} · ${pct}% vol` : fmtBytes(d.total_size)} · ingelezen ${ago(d.last_indexed)}</small></span><span class="lsz">${right}</span></div>`;
+    <small>${d.capacity ? `${fmtBytes(d.capacity)} · ${pct}% vol` : fmtBytes(d.total_size)} · ingelezen ${ago(d.last_indexed)}</small></span><span class="lsz">${right}</span></div>`;
 }
 function diskListDialog(title, text, list){
   modal(`<h2>${title}</h2><p>${text}</p>
-    <div class="list" style="max-height:400px">${list.map(d => diskRowHtml(d, d.capacity ? fmtBytes(freeOf(d)) + ' vrij' : '')).join('') || '<div style="padding:8px">Geen schijven.</div>'}</div>
+    <div class="list" style="max-height:400px">${list.map(d => diskRowHtml(d, freeOf(d) != null ? freeText(d) : '')).join('') || '<div style="padding:8px">Geen schijven.</div>'}</div>
     <div class="actions"><button class="btn" onclick="closeModal()">Sluiten</button></div>`);
   document.querySelectorAll('#modal .lrow').forEach(el => el.onclick = () => { closeModal(); openDisk(+el.dataset.id); });
-}
-// vrije plaats: van de echte schijf als ze aan deze Mac hangt, anders grootte min wat erop staat
-function freeNow(d){
-  const v = (window.__scVolumes || []).find(x => x.name === d.name);
-  if(v && v.total) return v.free;
-  return freeOf(d);
 }
 function deletableDialog(){
   const list = S.deletable || [];
@@ -872,9 +942,9 @@ function fitDialog(kind){
   kind = kind || localStorage.getItem('fitKind') || 'ssd';
   try{ localStorage.setItem('fitKind', kind); }catch(e){}
   const list = (S.disks || []).filter(d => d.kind === kind);
-  const known = list.filter(d => freeNow(d) != null).sort((a, b) => freeNow(b) - freeNow(a));
-  const unknown = list.filter(d => freeNow(d) == null);
-  const rows = known.map(d => diskRowHtml(d, fmtBytes(freeNow(d)) + ' vrij'))
+  const known = list.filter(d => freeOf(d) != null).sort((a, b) => freeOf(b) - freeOf(a));
+  const unknown = list.filter(d => freeOf(d) == null);
+  const rows = known.map(d => diskRowHtml(d, freeText(d)))
     .concat(unknown.map(d => diskRowHtml(d, '<span style="color:var(--dim)">grootte onbekend</span>')));
   const label = kind === 'ssd' ? 'SSD' : 'HDD';
   const tab = (k, l) => `<button data-k="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`;
@@ -1064,10 +1134,49 @@ async function selToProject(){
   $('#cpq').focus();
 }
 
+// Nieuw project: twee gelijke knoppen, locatie 1 en (als je wil) locatie 2 voor de backup
+function placeErr(){
+  const a = S.places[1], b = S.places[2];
+  return a && b && a.root === b.root ? `Locatie 1 en 2 staan allebei op ${a.disk}. Een backup hoort op een andere schijf.` : '';
+}
+function drawPlaces(){
+  const el = $('#nplaces'); if(!el) return;
+  const need = S.selItems.reduce((a, x) => a + (x.size || 0), 0);
+  el.innerHTML = [1, 2].map(n => {
+    const p = S.places[n], full = p && p.free > 0 && p.free < need;
+    return `<div class="nplace ${p ? 'on' : ''}"><button class="npb" data-n="${n}" title="${p ? esc(p.path) : ''}">
+      <small>${n === 1 ? 'Locatie 1' : 'Locatie 2 · backup, mag leeg'}</small>
+      <b>${p ? esc(p.disk) : n === 1 ? 'Kies locatie 1…' : 'Kies locatie 2…'}</b>
+      ${p && p.folder ? `<small class="npf">${esc(p.folder)}</small>` : ''}
+      ${p ? `<small ${full ? 'style="color:var(--warn)"' : ''}>${fmtBytes(p.free)} vrij${full ? `, te weinig: nodig is ${fmtBytes(need)}` : ''}</small>` : ''}</button>
+      ${n === 2 && p ? '<button class="npx" title="Geen backup maken">✕</button>' : ''}</div>`;
+  }).join('');
+  el.querySelectorAll('.npb').forEach(b => b.onclick = () => appPost({cmd: 'pickPlace', n: +b.dataset.n}));
+  const x = el.querySelector('.npx');
+  if(x) x.onclick = () => { delete S.places[2]; $('#nperr').textContent = ''; drawPlaces(); };
+}
+// De app geeft door welke map in Finder gekozen is
+function npPlace(p){
+  if(!$('#nplaces')) return;
+  S.places[p.n] = p;
+  drawPlaces();
+  $('#nperr').textContent = placeErr();
+}
+
+// Oudste opname in de selectie, ook in mappen (uit de catalogus); null als dat niet gekend is
+async function firstShot(){
+  const dirs = S.selItems.filter(x => x.is_dir), d = S.disks.find(x => x.name === S.selDisk && !x.live);
+  if(!dirs.length || !d) return null;
+  try{
+    const got = await Promise.all(dirs.slice(0, 40).map(x => api(`/api/first_shot?disk=${d.id}&path=${encodeURIComponent(x.path)}`)));
+    const ts = got.map(r => r && r.mtime).concat(S.selItems.filter(x => !x.is_dir).map(x => x.mtime)).filter(Boolean);
+    return ts.length ? Math.min(...ts) : null;
+  }catch(e){ return null; }
+}
 function selNewProject(){
   const ts = S.selItems.map(x => x.mtime).filter(Boolean);
   const dfmt = teamVal('date_format'), sep = teamVal('sep');
-  const day = fmtProjDate(ts.length ? Math.min(...ts) : Date.now() / 1000, dfmt);
+  let day = fmtProjDate(ts.length ? Math.min(...ts) : Date.now() / 1000, dfmt);
   // projectnummer in plaats van datum: het nummer vul je zelf in
   const numSet = {num_prefix: teamVal('num_prefix') || '', num_len: teamVal('num_len') || 0};
   const byNum = teamVal('proj_name') === 'number';
@@ -1087,16 +1196,25 @@ function selNewProject(){
       <span>of typ zelf een datum (${dfmt})</span></div>`}
     <label>Soort</label>
     <div class="kbtn">${kinds.map(k => `<button data-t="${esc(k)}">${esc(tplLabel(k, tpls[k]))}</button>`).join('')}<button data-t="los">Los</button></div>
-    ${bkSelect()}
-    <p style="color:var(--dim);font-size:12px;margin-top:12px">Daarna kies je in Finder waar het project moet komen: op een schijf of op deze Mac.</p>
+    <label>Waar naartoe</label>
+    <div id="nplaces"></div>
     <div id="nperr" style="color:var(--warn);margin-top:10px"></div>
-    <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="npgo">Plaats kiezen…</button></div>`);
+    <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="npgo">Kopiëren</button></div>`);
+  S.places = {};
+  drawPlaces();
   const paint = () => document.querySelectorAll('.kbtn button').forEach(b => b.classList.toggle('on', b.dataset.t === ptype));
   paint();
   document.querySelectorAll('.kbtn button').forEach(b => b.onclick = () => { ptype = b.dataset.t; paint(); });
   if(!byNum){
     $('#npdf').onclick = () => { $('#npd').value = day; };
     $('#npdt').onclick = () => { $('#npd').value = fmtProjDate(Date.now() / 1000, dfmt); };
+    // een map of hele kaart: de datum van de oudste opname erin, niet die van de map zelf
+    const box = $('#npd'), first = day;
+    firstShot().then(t => {
+      if(!t) return;
+      day = fmtProjDate(t, dfmt);
+      if(box.value === first) box.value = day;      // zelf al iets getypt: laten staan
+    });
     $('#npn').focus();
   } else {
     const i = $('#npd'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
@@ -1110,13 +1228,15 @@ function selNewProject(){
       if(!numberRx(numSet).test(d)){ $('#nperr').textContent = `Het projectnummer is ${numDesc(numSet)}, bv. ${numSet.num_prefix + numSample(numSet.num_len)}.`; return; }
     } else if(!DATE_RX[dfmt].test(d)){ $('#nperr').textContent = `De datum moet zo geschreven zijn: ${dfmt}.`; return; }
     if(!n){ $('#nperr').textContent = 'Geef het project een naam.'; return; }
+    if(!S.places[1]){ $('#nperr').textContent = 'Kies locatie 1.'; return; }
+    if(placeErr()){ $('#nperr').textContent = placeErr(); return; }
     localStorage.setItem('ptype', ptype);
-    const bk = bkVal();
+    const bk = {second: !!S.places[2]};
     closeModal();
     // de mappen meesturen: zo kent de app ook eigen soorten
     const t = ptype === 'los' ? {folders: [], media: ''} : tpls[ptype];
     const extra = (S.team && S.team.configured && t) ? {folders: t.folders || [], media: t.media || '', perCamera: !!t.per_camera} : {};
-    appPost(selPayload(Object.assign({type: 'new', pick: true, folder: d + sep + n, ptype}, extra, bk)));
+    appPost(selPayload(Object.assign({type: 'new', placed: true, folder: d + sep + n, ptype}, extra, bk)));
   };
 }
 
@@ -1686,7 +1806,17 @@ function cardInspector(d){
     <p style="color:var(--dim);font-size:12px;margin-top:12px">Selecteer bestanden of mappen met Cmd+klik of Shift+klik, zoals in Finder.
     Bij elk bestand toont het bolletje waar het al staat: groen op een HDD, blauw op een SSD of Mac, rood nergens.
     ${d.last_indexed ? 'Ingelezen ' + ago(d.last_indexed) + '.' : ''}</p>
+    ${inMacApp() && diskMounted(d.name) ? `<div class="sect">Hele kaart</div>
+      <p style="color:var(--muted);font-size:12.5px;line-height:1.5;margin:0 0 8px">Kopieer de hele kaart als één map met de naam van de kaart, met alle mappen erin zoals op de kaart${(window.__scPrefs || {}).wrangle
+        ? '. Dit gebeurt met Wrangle: naar de schijf en de backup tegelijk, elke kopie teruggelezen en de kaart een tweede keer gelezen. Wrangle zet een map ascmhl bij de kaartmap.' : '.'}</p>
+      ${actionButtons()}` : ''}
     <button class="btn wide danger rw" style="margin-top:14px" onclick="deleteDisk(${d.id})">Kaart uit de catalogus halen…</button>`;
+  if(inMacApp() && diskMounted(d.name)){
+    // de hele kaart als selectie: de oudste opname bepaalt de datum van een nieuw project
+    const ts = ((S.columns[0] || {}).items || []).map(x => x.mtime).filter(Boolean);
+    S.selItems = [{path: '/', is_dir: 1, size: d.total_size || 0, mtime: ts.length ? Math.min(...ts) : 0}];
+    S.selDisk = d.name;
+  }
 }
 
 // Detail van een bestand of map op de Mac zelf (live, niet uit de catalogus)
@@ -1717,7 +1847,7 @@ function diskInspector(d){
   }
   if(d.kind === 'kaart') return cardInspector(d);
   const intern = d.kind === 'intern';
-  const free = d.capacity ? Math.max(d.capacity - (d.total_size||0), 0) : null;
+  const free = freeOf(d), extra = hiddenOf(d);
   const files = d.root_files || 0, onHdd = d.root_backed_files || 0, elsewhere = d.root_elsewhere_files || 0;
   let bk = '';
   if(d.kind === 'ssd' && files){
@@ -1737,15 +1867,16 @@ function diskInspector(d){
     <dl class="kv">
       <dt>Type</dt><dd><select class="capsel" id="dKind"><option value="">Kies…</option><option value="ssd" ${d.kind==='ssd'?'selected':''}>SSD</option><option value="hdd" ${d.kind==='hdd'?'selected':''}>HDD</option><option value="intern" ${intern?'selected':''}>Intern (Mac)</option></select></dd>
       ${intern ? '' : `<dt>Grootte</dt><dd><select class="capsel" id="dCap">${capOptions(d.capacity)}</select></dd>`}
-      <dt>Gebruikt</dt><dd>${fmtBytes(d.total_size)}${free != null && !intern ? `<br><span style="color:var(--muted)">ca. ${fmtBytes(free)} vrij</span>` : ''}</dd>
+      <dt>Gebruikt</dt><dd>${fmtBytes(d.total_size)}${free != null && !intern ? `<br><span style="color:var(--muted)">${freeText(d)}</span>` : ''}${extra && !intern ? `<br><span style="color:var(--dim)" title="${HIDDEN_TIP}">+ ${fmtBytes(extra)} niet in de catalogus</span>` : ''}</dd>
       <dt>Bestanden</dt><dd>${num(d.file_count)}</dd>
       <dt>Geïndexeerd</dt><dd>${fmtDateTime(d.last_indexed)}<br><span style="color:var(--muted)">door ${esc(d.indexed_by||'?')}</span></dd>
     </dl>
     ${!intern && inMacApp() && diskOn(d) ? `<button class="btn wide" id="thumbBig" data-tn="${esc(mountName(d))}" onclick="thumbClick(this.dataset.tn)">${thumbLabel(mountName(d), true)}</button>` : ''}
     ${intern ? `<div class="sect">Mappen</div>
       ${fl.map((f, i) => `<div class="pres"><div class="t"><b>${esc(f.label || f.name)}</b><small>${esc(f.name)}</small></div><button class="btn rw" onclick="removeMacFolder(${d.id},${i})" title="Niet meer indexeren">Weghalen</button></div>`).join('')}
-      <button class="btn wide rw" onclick="addMacFolder(${d.id})">Map toevoegen</button>
-      <button class="btn wide primary rw" onclick="startMacIndex(${d.id})">Mac opnieuw indexeren</button>` : ''}
+      ${!inMacApp() || d.name === (window.__scPrefs || {}).mac ? `<button class="btn wide rw" onclick="addMacFolder(${d.id})">Map toevoegen${inMacApp() ? '…' : ''}</button>` : ''}
+      ${!inMacApp() ? `<button class="btn wide primary rw" onclick="startMacIndex(${d.id})">Mac opnieuw indexeren</button>`
+        : d.name === (window.__scPrefs || {}).mac ? `<button class="btn wide primary rw" onclick="startMacIndex(${d.id})" title="Free Space leest de mappen hierboven opnieuw in">Mac nu bijwerken</button>` : ''}` : ''}
     ${bk}
     <div style="height:14px"></div>
     <button class="btn wide" onclick="showChanges(${d.id})">Wijzigingen bij laatste indexering</button>
@@ -3244,6 +3375,7 @@ function askDetails(src, user, decision, known){
 
 // ---------------------------------------------------------------- Mac (Intern)
 async function startMacIndex(diskId, st){
+  if(inMacApp()) return appPost({cmd: 'macNow'});      // Free Space leest de Mac zelf in, zoals via het menu
   if(inApp()) return appBlock();
   st = st || S.st || await api('/api/status');
   const d = diskId ? S.disks.find(x => x.id === diskId) : S.disks.find(x => x.kind === 'intern' && x.name === localStorage.getItem('macname'));
@@ -3383,7 +3515,23 @@ function mergeFolders(planned, used){
   return planned.map(f => used.find(u => u.label === (f.label || f.name)) || f);
 }
 
+async function putMacFolder(d, name, label){
+  const fl = macFolders(d).slice();
+  if(fl.some(f => f.name === name)) return false;
+  fl.push({name, label});
+  await saveDisk(d.id, {folders: fl});
+  modal(`<h2>Map toegevoegd</h2><p><b style="color:var(--text)">${esc(label)}</b> wordt meegenomen bij de volgende indexering van ${esc(d.name)}.</p>
+    <div class="actions"><button class="btn" onclick="closeModal()">Later</button><button class="btn primary" onclick="closeModal();startMacIndex(${d.id})">${inMacApp() ? 'Nu bijwerken' : 'Nu indexeren'}</button></div>`);
+  return true;
+}
+// de app geeft door welke map in Finder gekozen is
+async function macFolderPicked(f){
+  const d = S.disks.find(x => isMacDisk(x) && !x.live && x.name === (window.__scPrefs || {}).mac);
+  if(!d) return;
+  if(!await putMacFolder(d, f.name, f.label)) alertModal(`${f.label} staat al op de lijst.`);
+}
 async function addMacFolder(diskId){
+  if(inMacApp()) return appPost({cmd: 'macFolder'});      // Finder-venster van de app, zie macFolderPicked
   if(inApp()) return appBlock();
   const d = S.disks.find(x => x.id === diskId);
   const live = !!window.showDirectoryPicker;
@@ -3392,14 +3540,7 @@ async function addMacFolder(diskId){
     <input type="file" id="apick" webkitdirectory directory multiple style="display:none">
     <div id="aerr" style="color:var(--warn);margin-top:10px"></div>
     <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="ago">Kies map…</button></div>`);
-  const add = async nm => {
-    const fl = macFolders(d).slice();
-    if(fl.some(f => f.name === nm)) return $('#aerr').textContent = 'Deze map staat al op de lijst.';
-    fl.push({name: nm, label: nm});
-    await saveDisk(d.id, {folders: fl});
-    modal(`<h2>Map toegevoegd</h2><p><b style="color:var(--text)">${esc(nm)}</b> wordt meegenomen bij de volgende indexering van ${esc(d.name)}.</p>
-      <div class="actions"><button class="btn" onclick="closeModal()">Later</button><button class="btn primary" onclick="startMacIndex(${d.id})">Nu indexeren</button></div>`);
-  };
+  const add = async nm => { if(!await putMacFolder(d, nm, nm)) $('#aerr').textContent = 'Deze map staat al op de lijst.'; };
   $('#ago').onclick = async () => {
     if(live){ try{ const dir = await window.showDirectoryPicker({mode:'read'}); add(dir.name); }catch(e){} }
     else { $('#apick').onchange = () => { const f = $('#apick').files; if(f.length) add(f[0].webkitRelativePath.split('/')[0]); }; $('#apick').click(); }
@@ -3490,29 +3631,59 @@ S.team = null;
 // Huisstijl: de hoofdkleur van deze catalogus (leeg = standaard van Free Space)
 const ACCENT_DEF = '#2ECDD8';
 // hex: hoofdkleur; text: kleur van de letters op die kleur (leeg = automatisch wit of zwart)
-function applyAccent(hex, text){
+const BG_DEF = '#161618';
+/// Kleuren van de catalogus: hoofdkleur, letters op die kleur, achtergrond. Leeg = die van Free Space.
+function applyAccent(hex, text, bgHex){
   const st = document.documentElement.style;
-  if(!/^#[0-9a-f]{6}$/i.test(hex || '')){
-    ['--accent', '--accent-d', '--on-accent', '--accent-soft', '--accent-faint'].forEach(v => st.removeProperty(v));
-    return;
-  }
-  let [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const ok = c => /^#[0-9a-f]{6}$/i.test(c || '');
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
   const lum = (r, g, b) => [r, g, b].map(c => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); })
     .reduce((a, c, i) => a + c * [.2126, .7152, .0722][i], 0);
-  // te donker voor tekst en randen op de donkere achtergrond: lichter maken tot het leesbaar is
-  for(let k = 0; k < 20 && lum(r, g, b) < .18; k++){ r += (255 - r) * .12; g += (255 - g) * .12; b += (255 - b) * .12; }
-  const bg = [0x16, 0x16, 0x18], mix = (a, t) => Math.round(bg[a] + ([r, g, b][a] - bg[a]) * t);
-  const hx = n => Math.round(n).toString(16).padStart(2, '0');
-  st.setProperty('--accent', '#' + hx(r) + hx(g) + hx(b));
-  st.setProperty('--accent-d', `rgb(${mix(0, .38)},${mix(1, .38)},${mix(2, .38)})`);
-  st.setProperty('--on-accent', /^#[0-9a-f]{6}$/i.test(text || '') ? text : lum(r, g, b) > .35 ? '#0b1416' : '#ffffff');
+  const hx = n => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+  const css = c => '#' + c.map(hx).join('');
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  // achtergrond: panelen en randen afgeleid van de achtergrond, letters licht of donker naargelang
+  const BGV = ['--bg', '--panel', '--panel2', '--line', '--line2', '--text', '--muted', '--dim'];
+  let bg = rgb(BG_DEF), light = false;
+  if(ok(bgHex) && bgHex.toUpperCase() !== BG_DEF.toUpperCase()){
+    bg = rgb(bgHex); light = lum(...bg) > .3;
+    const to = light ? [0, 0, 0] : [255, 255, 255];
+    const fg = light ? [28, 28, 30] : [236, 236, 238];
+    [['--bg', bg], ['--panel', mix(bg, to, light ? .035 : .035)], ['--panel2', mix(bg, to, light ? .07 : .07)],
+     ['--line', mix(bg, to, light ? .12 : .1)], ['--line2', mix(bg, to, light ? .2 : .16)],
+     ['--text', fg], ['--muted', mix(fg, bg, .4)], ['--dim', mix(fg, bg, .58)]].forEach(([v, c]) => st.setProperty(v, css(c)));
+    document.documentElement.classList.toggle('lightbg', light);
+    document.documentElement.classList.add('custombg');
+  } else {
+    BGV.forEach(v => st.removeProperty(v));
+    document.documentElement.classList.remove('lightbg', 'custombg');
+  }
+  if(inMacApp()) appPost({cmd: 'theme', bg: css(bg), light});
+  // hoofdkleur
+  const AV = ['--accent', '--accent-d', '--on-accent', '--accent-soft', '--accent-faint'];
+  if(!ok(hex)){
+    if(!ok(bgHex) || !light){ AV.forEach(v => st.removeProperty(v)); return; }
+    hex = '#1A9AA4';     // Free Space-kleur, iets donkerder zodat ze leesbaar blijft op een lichte achtergrond
+  }
+  let [r, g, b] = rgb(hex);
+  if(light){
+    // te licht voor tekst op een lichte achtergrond: donkerder maken tot het leesbaar is
+    for(let k = 0; k < 20 && lum(r, g, b) > .3; k++){ r *= .88; g *= .88; b *= .88; }
+  } else {
+    // te donker voor tekst en randen op de donkere achtergrond: lichter maken tot het leesbaar is
+    for(let k = 0; k < 20 && lum(r, g, b) < .18; k++){ r += (255 - r) * .12; g += (255 - g) * .12; b += (255 - b) * .12; }
+  }
+  st.setProperty('--accent', css([r, g, b]));
+  st.setProperty('--accent-d', css(mix(bg, [r, g, b], .38)));
+  st.setProperty('--on-accent', ok(text) ? text : lum(r, g, b) > .35 ? '#0b1416' : '#ffffff');
   st.setProperty('--accent-soft', `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},.12)`);
   st.setProperty('--accent-faint', `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},.06)`);
 }
+const teamColors = t => [t && t.accent, t && t.accent_text, t && t.bg];
 async function loadTeam(){
   const had = !!(S.team && S.team.share_macs);
   try{ S.team = await api('/api/team'); }catch(e){ S.team = null; }
-  applyAccent(S.team && S.team.accent, S.team && S.team.accent_text);
+  applyAccent(...teamColors(S.team));
   if(!!(S.team && S.team.share_macs) !== had) loadDisks();
   if(S.team && S.team.configured && inAppShell()) appPost({cmd: 'team', team: S.team});
   return S.team;
@@ -3591,7 +3762,7 @@ function obInit(path, extra){
     autoIndex: p.autoIndex !== false, autoCard: p.autoCard !== false,
     date_format: t.date_format || 'yymmdd', sep: t.sep || '_', keep_years: t.keep_years || 0, share_macs: !!t.share_macs,
     proj_name: t.proj_name === 'number' ? 'number' : 'date', num_prefix: t.num_prefix || '', num_len: t.num_len || 0,
-    accent: t.accent || '', accent_text: t.accent_text || '',
+    accent: t.accent || '', accent_text: t.accent_text || '', bg: t.bg || '',
     templates: JSON.parse(JSON.stringify(t.templates || TEAM_DEF.templates)),
     probe: null, found: null,
   }, extra || {});
@@ -3607,7 +3778,7 @@ function obShow(path, extra){
   $('#ob').classList.add('show');
   obRender();
 }
-function obClose(){ $('#ob').classList.remove('show'); OB = null; applyAccent(S.team && S.team.accent, S.team && S.team.accent_text); }
+function obClose(){ $('#ob').classList.remove('show'); OB = null; applyAccent(...teamColors(S.team)); }
 // Sluiten zonder alle stappen: instellingen aanpassen = niets bewaren; eerste keer = zoals "Later instellen"
 function obQuit(){
   if(!OB) return;
@@ -3629,7 +3800,7 @@ async function obNative(){
     // instellingen van het nieuwe team: nu bewaren in de catalogus die net geopend werd
     try{
       S.team = await api('/api/team', {settings: p.pendingTeam, by: p.user || ''});
-      applyAccent(S.team && S.team.accent, S.team && S.team.accent_text);
+      applyAccent(...teamColors(S.team));
       appPost({cmd: 'obTeamSaved'});
       window.__scPrefs.pendingTeam = null;
     }catch(e){}
@@ -3755,7 +3926,7 @@ const OB_STEP = {
     const cur = (OB.accent || ACCENT_DEF).toUpperCase();
     const team = OB.mode === 'team' || !!(S.team && S.team.team_name);
     return `<h2>Huisstijl</h2>
-      <p class="sub">De kleur van ${team ? 'jullie team' : 'je catalogus'}: knoppen, selectie en balken krijgen die kleur.${team ? ' Iedereen in de catalogus ziet dezelfde kleur.' : ''}</p>
+      <p class="sub">De kleuren van ${team ? 'jullie team' : 'je catalogus'}: knoppen, selectie en balken krijgen de hoofdkleur, en je kiest de achtergrond.${team ? ' Iedereen in de catalogus ziet dezelfde kleur.' : ''}</p>
       <div class="ob-chips"><button data-own="0" class="${own ? '' : 'on'}">Kleur van Free Space</button><button data-own="1" class="${own ? 'on' : ''}">Eigen kleur</button></div>
       ${own ? `<div class="ob-swatches" style="margin-top:14px">
           <label title="Kleurvenster: met het pipet neem je een kleur van je scherm"><input type="color" id="obAccPick" value="${cur.toLowerCase()}"></label>
@@ -3768,6 +3939,10 @@ const OB_STEP = {
         <div class="ob-swatches"><div class="ob-chips" style="margin:0">${[['', 'Automatisch'], ['#FFFFFF', 'Wit'], ['#000000', 'Zwart']].map(([v, l]) =>
           `<button data-txt="${v}" class="${(OB.accent_text || '') === v ? 'on' : ''}">${l}</button>`).join('')}<button data-txt="own" class="${OB.accent_text && !['#FFFFFF', '#000000'].includes(OB.accent_text) ? 'on' : ''}">Eigen</button></div>
           ${OB.accent_text && !['#FFFFFF', '#000000'].includes(OB.accent_text) ? `<input type="color" id="obTxtPick" value="${OB.accent_text.toLowerCase()}"><input type="text" id="obTxtHex" value="${esc(OB.accent_text)}" maxlength="7" style="width:110px;font-family:var(--mono)">` : ''}</div>` : ''}
+      <label class="l">Achtergrond</label>
+      <div class="ob-swatches"><div class="ob-chips" style="margin:0"><button data-bg="0" class="${OB.bgOwn || OB.bg ? '' : 'on'}">Donker van Free Space</button><button data-bg="1" class="${OB.bgOwn || OB.bg ? 'on' : ''}">Eigen kleur</button></div>
+        ${OB.bgOwn || OB.bg ? `<input type="color" id="obBgPick" value="${(OB.bg || BG_DEF).toLowerCase()}"><input type="text" id="obBgHex" value="${esc(OB.bg || '')}" placeholder="${BG_DEF}" maxlength="7" style="width:110px;font-family:var(--mono)">` : ''}</div>
+      ${OB.bgOwn || OB.bg ? '<p class="sub" style="margin:8px 0 0;font-size:12px">Bij een lichte achtergrond worden de letters vanzelf donker.</p>' : ''}
       <div class="ob-prev"><button class="btn primary" tabindex="-1">Kopiëren</button><span class="chip on">Geselecteerd</span>
         <div class="bar"><i style="width:62%"></i></div><span style="color:var(--accent)">Free Space</span></div>
       <div class="ob-msg" id="obMsg"></div>` + obNav('Verder');
@@ -3930,7 +4105,7 @@ const OB_WIRE = {
     };
   },
   style(){
-    applyAccent(OB.accent, OB.accent_text);    // meteen tonen; Sluiten zonder bewaren zet ze terug
+    applyAccent(OB.accent, OB.accent_text, OB.bg);    // meteen tonen; Sluiten zonder bewaren zet ze terug
     const set = c => { c = (c || '').toUpperCase(); OB.accent = /^#[0-9A-F]{6}$/.test(c) && c !== ACCENT_DEF ? c : ''; OB.accentOwn = true; obRender(); };
     document.querySelectorAll('[data-own]').forEach(b => b.onclick = () => {
       OB.accentOwn = b.dataset.own === '1';
@@ -3939,13 +4114,13 @@ const OB_WIRE = {
     });
     const pick = $('#obAccPick');
     if(pick){
-      pick.oninput = () => applyAccent(pick.value, OB.accent_text);           // live meekleuren terwijl je kiest
+      pick.oninput = () => applyAccent(pick.value, OB.accent_text, OB.bg);           // live meekleuren terwijl je kiest
       pick.onchange = () => set(pick.value);
     }
     const hex = $('#obAccHex');
     if(hex) hex.oninput = () => {
       let v = hex.value.trim(); if(v && v[0] !== '#') v = '#' + v;
-      if(/^#[0-9a-f]{6}$/i.test(v)){ OB.accent = v.toUpperCase(); applyAccent(OB.accent, OB.accent_text); pick.value = v.toLowerCase(); obMsg(''); }
+      if(/^#[0-9a-f]{6}$/i.test(v)){ OB.accent = v.toUpperCase(); applyAccent(OB.accent, OB.accent_text, OB.bg); pick.value = v.toLowerCase(); obMsg(''); }
       else obMsg(v.length >= 7 ? 'Een kleurcode is # met 6 tekens, bv. #FF6A00.' : '', 'err');
     };
     // letters op de kleur
@@ -3955,11 +4130,28 @@ const OB_WIRE = {
     });
     const tp = $('#obTxtPick'), th = $('#obTxtHex');
     if(tp){
-      tp.oninput = () => applyAccent(OB.accent, tp.value);
+      tp.oninput = () => applyAccent(OB.accent, tp.value, OB.bg);
       tp.onchange = () => { OB.accent_text = tp.value.toUpperCase(); obRender(); };
       th.oninput = () => {
         let v = th.value.trim(); if(v && v[0] !== '#') v = '#' + v;
-        if(/^#[0-9a-f]{6}$/i.test(v)){ OB.accent_text = v.toUpperCase(); applyAccent(OB.accent, OB.accent_text); tp.value = v.toLowerCase(); }
+        if(/^#[0-9a-f]{6}$/i.test(v)){ OB.accent_text = v.toUpperCase(); applyAccent(OB.accent, OB.accent_text, OB.bg); tp.value = v.toLowerCase(); }
+      };
+    }
+    // achtergrond
+    document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => {
+      OB.bgOwn = b.dataset.bg === '1';
+      if(!OB.bgOwn) OB.bg = '';
+      obRender();
+    });
+    const bp = $('#obBgPick'), bh = $('#obBgHex');
+    if(bp){
+      const setBg = c => { c = (c || '').toUpperCase(); OB.bg = /^#[0-9A-F]{6}$/.test(c) && c !== BG_DEF.toUpperCase() ? c : ''; };
+      bp.oninput = () => applyAccent(OB.accent, OB.accent_text, bp.value);
+      bp.onchange = () => { setBg(bp.value); obRender(); };
+      bh.oninput = () => {
+        let v = bh.value.trim(); if(v && v[0] !== '#') v = '#' + v;
+        if(/^#[0-9a-f]{6}$/i.test(v)){ setBg(v); applyAccent(OB.accent, OB.accent_text, OB.bg); bp.value = v.toLowerCase(); obMsg(''); }
+        else obMsg(v.length >= 7 ? 'Een kleurcode is # met 6 tekens, bv. #F4F1EA.' : '', 'err');
       };
     }
     const eye = $('#obAccEye');
@@ -4103,7 +4295,7 @@ function obPickResult(r){
 
 function obTeamSettings(){
   return {configured: true, team_name: OB.mode === 'team' ? (OB.teamName || 'Team') : '', date_format: OB.date_format, sep: OB.sep,
-          proj_name: OB.proj_name, num_prefix: OB.num_prefix || '', num_len: OB.num_len || 0, accent: OB.accent || '', accent_text: OB.accent ? (OB.accent_text || '') : '',
+          proj_name: OB.proj_name, num_prefix: OB.num_prefix || '', num_len: OB.num_len || 0, accent: OB.accent || '', accent_text: OB.accent ? (OB.accent_text || '') : '', bg: OB.bg || '',
           templates: OB.templates, share_macs: !!OB.share_macs};
 }
 async function obFinish(skipped){

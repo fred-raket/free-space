@@ -9,6 +9,7 @@ import WebKit
 final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     let web: WKWebView
     private let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let bar = NSView()
     private let status = NSTextField(labelWithString: "")
     private let syncButton = NSButton(title: "Nu doorgeven", target: nil, action: nil)
     private let reloadButton = NSButton(title: "Opnieuw verbinden", target: nil, action: nil)
@@ -79,12 +80,24 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
     // MARK: opbouw
 
+    /// Achtergrond van de catalogus (huisstijl): de balk bovenaan en het venster in dezelfde kleur.
+    /// Bij een eigen achtergrond krijgt de balk de kleur van de pagina, anders zijn eigen donkere kleur.
+    func setTheme(_ hex: String, light: Bool) {
+        guard let win = window else { return }
+        var color = NSColor(calibratedRed: 0.07, green: 0.08, blue: 0.10, alpha: 1)
+        if hex.count == 7, hex.hasPrefix("#"), let v = Int(hex.dropFirst(), radix: 16), hex.uppercased() != "#161618" {
+            color = NSColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+        }
+        bar.layer?.backgroundColor = color.cgColor
+        win.backgroundColor = color
+        win.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+    }
+
     private func buildLayout() {
         guard let win = window else { return }
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         let root = NSView()
-        let bar = NSView()
         bar.wantsLayer = true
         bar.layer?.backgroundColor = NSColor(calibratedRed: 0.07, green: 0.08, blue: 0.10, alpha: 1).cgColor
 
@@ -472,12 +485,13 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         }
         lastThumbs = js(ThumbJobs.shared.pageState())
         var prefs: [String: Any] = ["first": !Prefs.welcomed, "user": Prefs.userName ?? "", "mac": Prefs.macShownName, "macLive": true,
-                                    "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard]
+                                    "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard,
+                                    "wrangle": Prefs.useWrangle && Wrangle.tool != nil && Wrangle.works]
         if let t = Prefs.pendingTeam { prefs["pendingTeam"] = t }
         if let j = pendingJoin { prefs["join"] = j }          // de pagina meldt obJoinSeen als ze het heeft
         let code = "window.__scApp = true; window.__scMounted = \(js(names)); window.__scMountedIds = \(js(ids)); window.__scVolumes = \(js(infos)); window.__scThumbs = \(lastThumbs); "
             + "window.__scDest = \(js(dests)); window.__scPrefs = \(js(prefs)); window.__scOthers = \(js(Jobs.shared.othersOnline)); if(window.__scApply) window.__scApply(); if(window.loadDisks) loadDisks(); "
-            + "if(window.obNative) obNative();"
+            + "if(window.obNative) obNative(); " + CopyProgressWindow.pageJS
         web.evaluateJavaScript(code, completionHandler: nil)
     }
 
@@ -511,6 +525,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
                 if ThumbJobs.shared.isBusy(n) { ThumbJobs.shared.stop(n) } else { ThumbJobs.shared.start(n) }
                 return
             }
+            if dict["cmd"] as? String == "theme" { setTheme(dict["bg"] as? String ?? "", light: dict["light"] as? Bool == true); return }
             if let cmd = dict["cmd"] as? String, cmd.hasPrefix("ob") || cmd == "team" { Welcome.handle(cmd, dict, window: self); return }
             if dict["cmd"] as? String == "netSearch" { searchAddress(); return }
             if dict["cmd"] as? String == "liveList" { liveList(dict["req"] as? Int ?? 0, dict["path"] as? String ?? "/"); return }

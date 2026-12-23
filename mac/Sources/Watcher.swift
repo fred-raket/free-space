@@ -24,7 +24,7 @@ final class DiskWatcher {
 
     /// Paden die niets met je eigen bestanden te maken hebben.
     private static let ignore = ["/.Spotlight-V100", "/.fseventsd", "/.Trashes", "/.TemporaryItems", "/.DocumentRevisions-V100",
-                                 "/.DS_Store", "/._", "/.kopie"]
+                                 "/.DS_Store", "/._", "/.kopie", "/.freespace-kopie"]
 
     /// Opnieuw bepalen welke schijven gevolgd worden (bij start, insteken en uitwerpen). Hoofdthread.
     func refresh() {

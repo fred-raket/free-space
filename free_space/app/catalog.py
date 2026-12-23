@@ -212,6 +212,19 @@ def _has_table(con, name):
     return con.execute("SELECT 1 FROM sqlite_master WHERE name=?", (name,)).fetchone() is not None
 
 
+def first_shot(con, disk_id, path):
+    """Datum van de oudste foto of video in een map (of op de hele schijf), None als er geen is."""
+    base = "/" + path.strip("/")
+    exts = sorted(VIDEO_EXT | IMAGE_EXT)
+    sql = ("SELECT MIN(mtime) FROM entries WHERE disk_id=? AND is_dir=0 AND mtime>631152000 "   # voor 1990: klok niet ingesteld
+           "AND ext IN (%s)" % ",".join("?" * len(exts)))
+    args = [disk_id] + exts
+    if base != "/":
+        sql += " AND path>? AND path<?"          # alles onder deze map ("0" komt net na "/")
+        args += [base + "/", base + "0"]
+    return con.execute(sql, args).fetchone()[0]
+
+
 def kind_of(ext, is_dir):
     if is_dir:
         return "folder"
@@ -714,6 +727,7 @@ TEAM_DEFAULTS = {
     "num_len": 0,                      # aantal cijfers van het nummer; 0 = vrij (3 tot 10)
     "accent": "",                      # hoofdkleur (huisstijl), bv. "#ff6a00"; leeg = standaard van Free Space
     "accent_text": "",                 # kleur van de letters op die kleur (knoppen); leeg = automatisch wit of zwart
+    "bg": "",                          # achtergrondkleur; leeg = donker van Free Space (letters passen zich aan bij een lichte kleur)
 }
 
 
@@ -834,7 +848,7 @@ def set_team(con, settings, by=""):
                 v = max(0, min(50, int(v or 0)))
             if k == "proj_name" and v not in ("date", "number"):
                 continue
-            if k in ("accent", "accent_text"):
+            if k in ("accent", "accent_text", "bg"):
                 v = str(v or "").strip()
                 if v and not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
                     continue

@@ -120,6 +120,8 @@ Free Space is vrije software onder de **GNU General Public License v3.0** (zie `
 
 Gemaakt door [Fred Raket](https://fredraket.be).
 
+Free Space kopieert met [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers (Mozilla Public License 2.0), dat ongewijzigd in de Mac-app zit. De broncode van Wrangle staat op GitHub en [crates.io](https://crates.io/crates/wrangle).
+
 Het logo is gebaseerd op het icoon `harddisk` uit [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-licentie 2.0).
 
 ---
@@ -188,5 +190,7 @@ The interface is in Dutch for now. Translations are welcome.
 Free Space is free software under the **GNU General Public License v3.0** (see `LICENSE`). You may use, modify and share it for free. If you distribute a modified version, it must also be under GPL-3.0 with its source code available.
 
 Made by [Fred Raket](https://fredraket.be).
+
+Copying is done with [Wrangle](https://github.com/joennespreuwers/wrangle) by Joenne Spreuwers (Mozilla Public License 2.0), bundled unmodified in the Mac app. Its source code is on GitHub and [crates.io](https://crates.io/crates/wrangle).
 
 The logo is based on the `harddisk` icon from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache License 2.0).

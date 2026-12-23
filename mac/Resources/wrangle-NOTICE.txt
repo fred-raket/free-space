@@ -1,0 +1,11 @@
+Wrangle
+=======
+
+Free Space kopieert met Wrangle, van Joenne Spreuwers.
+Wrangle is vrije software onder de Mozilla Public License 2.0 (zie LICENSE in deze map,
+of https://mozilla.org/MPL/2.0/).
+
+De broncode van Wrangle: https://github.com/joennespreuwers/wrangle
+en https://crates.io/crates/wrangle
+
+Deze map bevat wrangle en wrangled, ongewijzigd.

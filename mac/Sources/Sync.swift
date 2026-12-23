@@ -80,6 +80,9 @@ final class SyncManager: NSObject {
                 if Jobs.shared.pendingCount(c) > 0 {
                     // tijdens het ophalen is er op deze Mac iets gewijzigd: deze kopie niet gebruiken
                     DispatchQueue.main.async { Jobs.shared.sendPending() }
+                } else if DispatchQueue.main.sync(execute: { LocalServer.shared.pinned && LocalServer.shared.runningID == c.id }) {
+                    // tijdens het ophalen is er een kaart ingelezen: die staat alleen in de huidige kopie, dus die blijft staan
+                    appLog("\(c.name): nieuwe kopie niet gebruikt, er zit een kaart in")
                 } else if self.install(tmp, for: c) {
                     if wantNew { DispatchQueue.main.async { self.fresh.remove(c.id) } }
                     store.setEtag(c.id, (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag"))

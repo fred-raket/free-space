@@ -37,8 +37,14 @@ enum Prefs {
 
     /// Dock-icoon alleen zolang er een venster open is (zoals BetterDisplay); anders enkel het icoontje in de menubalk.
     static var dockOnlyWithWindow: Bool {
-        get { d.bool(forKey: "dockOnlyWithWindow") }
+        get { d.object(forKey: "dockOnlyWithWindow") as? Bool ?? true }
         set { d.set(newValue, forKey: "dockOnlyWithWindow") }
+    }
+
+    /// De uitleg "Free Space werkt door op de achtergrond" is al getoond.
+    static var backgroundExplained: Bool {
+        get { d.bool(forKey: "backgroundExplained") }
+        set { d.set(newValue, forKey: "backgroundExplained") }
     }
 
     /// Bij elke kopie ook een .mhl-bestand in de map zetten (standaard uit: de controlegetallen staan in de catalogus).
@@ -52,6 +58,12 @@ enum Prefs {
     static var haNotify: String {
         get { d.string(forKey: "haNotify") ?? "auto" }
         set { d.set(newValue, forKey: "haNotify") }
+    }
+
+    /// Kopiëren met Wrangle (als het op deze Mac staat of in de app zit).
+    static var useWrangle: Bool {
+        get { d.object(forKey: "useWrangle") as? Bool ?? true }
+        set { d.set(newValue, forKey: "useWrangle") }
     }
 
     /// Miniaturen ook in de kopie op deze Mac bewaren (dan zie je ze ook zonder verbinding). Uit = plaats sparen.

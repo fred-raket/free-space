@@ -20,7 +20,7 @@ struct CopyStats {
 
 /// Venster met de voortgang van het kopiëren: één duidelijke totaalbalk, cijfers die rustig bijwerken,
 /// het bestand dat nu bezig is en de laatste bestanden die gecontroleerd zijn.
-final class CopyProgressWindow: NSWindowController {
+final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
     private static var all: [CopyProgressWindow] = []
     private let titleLabel = NSTextField(labelWithString: "")
     private let routeLabel = NSTextField(labelWithString: "")
@@ -44,7 +44,40 @@ final class CopyProgressWindow: NSWindowController {
     private(set) var stopped = false
 
     /// Loopt er nu een kopie? (dan geen updatemelding ertussen)
-    static var busy: Bool { all.contains { !$0.finished && $0.window?.isVisible == true } }
+    static var busy: Bool { all.contains { !$0.finished } }
+
+    // MARK: klein in het hoofdvenster (rondje bij de schijf en onderaan)
+
+    private static var lastID = 0
+    private let id: Int
+    private let name: String
+    private var pct = 0
+    private var ok = false
+    /// Waar deze kopie naartoe gaat: namen van de schijven, "@mac" = deze Mac.
+    private var disks: [String] = []
+
+    /// Wat de pagina toont, als JavaScript.
+    static var pageJS: String {
+        let list: [[String: Any]] = all.map { ["id": $0.id, "title": $0.name, "pct": $0.pct, "done": $0.finished, "ok": $0.ok, "disks": $0.disks] }
+        return "window.__scCopies = \(Welcome.json(list)); if(window.copyState) copyState();"
+    }
+    private static func push() { (NSApp.delegate as? AppDelegate)?.main?.runJS(pageJS) }
+
+    /// Klik op het rondje: het kopieervenster terug naar voren.
+    static func show(_ id: Int) {
+        guard let w = all.first(where: { $0.id == id })?.window else { return push() }
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Venster dicht tijdens het kopiëren = verbergen, de kopie loopt door. Stoppen kan met de knop Stoppen.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if finished { return true }
+        sender.orderOut(nil)
+        return false
+    }
 
     static func open(title: String) -> CopyProgressWindow {
         let w = CopyProgressWindow(title: title)
@@ -69,7 +102,11 @@ final class CopyProgressWindow: NSWindowController {
         win.appearance = NSAppearance(named: .darkAqua)
         win.isReleasedWhenClosed = false
         win.center()
+        CopyProgressWindow.lastID += 1
+        id = CopyProgressWindow.lastID
+        name = title
         super.init(window: win)
+        win.delegate = self
 
         titleLabel.stringValue = "Kopiëren naar \(title)"
         titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
@@ -168,19 +205,26 @@ final class CopyProgressWindow: NSWindowController {
         win.contentView = root
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: win, queue: .main) { [weak self] _ in
             guard let self = self else { return }
-            if !self.finished { self.stopped = true }       // venster dicht = stoppen
+            if !self.finished { self.stopped = true }
             CopyProgressWindow.all.removeAll { $0 === self }
+            CopyProgressWindow.push()
         }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     /// Van waar naar waar, bv. "A056_11168D  →  SSD Edit 1 / 261202_Vestrock"
-    func setRoute(_ s: String) { routeLabel.stringValue = s }
+    func setRoute(_ s: String, to roots: [URL?]) {
+        routeLabel.stringValue = s
+        disks = roots.map { $0.map { Jobs.volumeName($0) } ?? "@mac" }
+        CopyProgressWindow.push()
+    }
 
     func update(_ s: CopyStats) {
         guard !finished else { return }
         totalBar.doubleValue = s.total
+        let p = max(0, min(100, Int(s.total * 100)))
+        if p != pct { pct = p; CopyProgressWindow.push() }
         percentLabel.stringValue = "\(Int((s.total * 100).rounded(.down)))%"
         fileBar.doubleValue = s.fileFrac
         fileLabel.stringValue = s.file
@@ -207,7 +251,10 @@ final class CopyProgressWindow: NSWindowController {
 
     func finish(ok: Bool, text: String, folder: String?) {
         finished = true
+        self.ok = ok
+        if ok { pct = 100 }
         self.folder = folder
+        defer { CopyProgressWindow.push() }
         totalBar.doubleValue = 1
         percentLabel.stringValue = ok ? "100%" : percentLabel.stringValue
         fileBar.isHidden = true

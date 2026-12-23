@@ -58,7 +58,7 @@ Free Space houdt bij wat er op al je schijven, SD-kaarten en projecten staat. Je
 
 **Wijzigingen in de Finder volgen.** Kopieer, verwijder of hernoem je iets op een aangesloten schijf, dan leest Free Space ze opnieuw in zodra het anderhalve minuut stil is.
 
-**Je Mac zelf.** In het menu: **Mac nu bijwerken**. Bij **Deze Mac** kies je de naam van je Mac en in welke catalogus ze bijgehouden wordt. Je kan ook kiezen om je Mac één keer per dag bij te werken, als hij aan de lader hangt.
+**Je Mac zelf.** In het menu, of rechts als je in de zijbalk op je Mac klikt: **Mac nu bijwerken**. Bij **Deze Mac** kies je de naam van je Mac en in welke catalogus ze bijgehouden wordt. Je kan ook kiezen om je Mac één keer per dag bij te werken, als hij aan de lader hangt.
 
 **Uitwerpen.** Klik op het uitwerpteken naast de schijf in de zijbalk. Gebruikt een programma de schijf nog, dan zegt Free Space dat.
 
@@ -83,15 +83,19 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 **Kopiëren** (knoppen rechts, rechtsklik, slepen, of Cmd+C en Cmd+V)
 - **Nieuw project…:** maakt een projectmap met de datum van de opnames (bv. `260927_Klant`) of met een projectnummer dat je zelf invult (bv. `26123_Klant`, zie Projectmappen), en je eigen mapindeling, en kopieert de bestanden in de juiste map.
 - **Toevoegen aan bestaand project…:** kies een project uit de catalogus.
-- **Plaats kiezen…:** kopieer naar een map naar keuze.
+- **Locatie 1 en locatie 2:** in het venster Nieuw project kies je met twee knoppen waar het project komt. Locatie 2 is de backup en mag leeg blijven. Allebei een map naar keuze, op een schijf of op je Mac, maar niet op dezelfde schijf. Je ziet meteen hoeveel plaats er vrij is.
 - **Submap per camera:** zet bij de instellingen, stap Projectmappen, onder "Bestanden van de kaart komen in" het vakje **met een submap per camera** aan. Elk bestand komt dan in een map met de naam van de camera waarmee het gemaakt is, bv. `02_MEDIA/Canon EOS R6 Mark III`. Free Space leest de camera uit het bestand zelf (foto's, Canon-, Nikon-, DJI- en Sony-video, RED-clips per cameraletter), niet uit de kaart, want een kaart zit niet altijd in dezelfde camera. Twee camera's van hetzelfde model krijgen het einde van hun serienummer erbij. Is de camera niet te lezen, dan komt het bestand in een map met de naam van de kaart. Dit werkt bij Nieuw project en bij Toevoegen aan bestaand project.
 - Eigen bestemmingen, zoals "Vakantiefoto's", met een submap per opnamedag.
-- **Backup op een tweede schijf:** vink dit aan bij Nieuw project of Toevoegen aan project en kies de schijf. Eerst gaat alles naar het project, daarna in dezelfde mappen naar de backup-schijf, vanaf de eerste kopie. De kaart mag er dan al uit. De backup wordt ook gecontroleerd.
+- **Hele kaart:** klik in de zijbalk op de kaart zelf. Rechts staat dan **Hele kaart** met dezelfde knoppen. De kaart komt als één map met haar naam in het project, met de mappen zoals op de kaart. Dit gebeurt met [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers: naar de schijf en de backup tegelijk, elke kopie teruggelezen en de kaart een tweede keer gelezen. Het kopieervenster zegt "veilig om te formatteren" als er twee gecontroleerde kopieën op aparte schijven staan. Wrangle zet een map `ascmhl` bij de kaartmap. Uitzetten: menu **Kopiëren met Wrangle**.
+- **Voortgang:** tijdens het kopiëren staat er een rondje bij de schijf in de zijbalk en een regel onderaan. Klik erop voor het kopieervenster. Dat venster sluiten verbergt het alleen; stoppen doe je met **Stoppen**.
+- **Backup op een tweede schijf:** kies locatie 2 bij Nieuw project, of vink het aan bij Toevoegen aan project en kies de schijf. Eerst gaat alles naar het project, daarna in dezelfde mappen naar de backup-schijf, vanaf de eerste kopie. De kaart mag er dan al uit. De backup wordt ook gecontroleerd.
 
 **Veilig kopiëren**
 - Elk bestand wordt tijdens het kopiëren gehasht en daarna opnieuw van de schijf gelezen en vergeleken met een controlegetal (xxHash64, de standaard van Silverstack en ShotPut). Pas als dat klopt, krijgt het zijn echte naam. Waarom xxHash64 en niet MD5: dat is vele keren sneller bij grote bestanden, zoals RED-clips, en even betrouwbaar (zie de [README](README.md#waarom-xxhash64-om-te-controleren)).
 - De **controlegetallen** gaan naar de catalogus, net als de miniaturen. Er komen dus geen extra bestanden tussen je beelden. Rechts bij een bestand zie je wanneer en door wie het gecontroleerd is.
 - **MHL-rapport op vraag:** rechts bij een map, **MHL-rapport maken**. Dan komt er een .mhl-bestand in die map, bv. om mee te geven aan een klant of montagehuis. Wil je bij elke kopie een .mhl-bestand, zet dan in het menu **MHL-bestand bij elke kopie** aan.
+- **Wrangle:** het kopiëren zelf gebeurt met [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers, dat in de app zit. Tijdens het kopiëren staat er een verborgen map `.freespace-kopie` op de schijf. Pas als alles gecontroleerd is, krijgen de bestanden hun plek en gaat die map weg.
+- **Onderbroken?** Valt de Mac uit of gaat de kaart er te vroeg uit, sluit dan alles opnieuw aan: Free Space maakt de kopie vanzelf af en geeft een melding.
 - Bestanden die er al staan, worden overgeslagen. Bij een andere versie met dezelfde naam komt er een extra map, zodat er nooit iets overschreven wordt.
 - RED-mappen (`.RDC`) blijven heel.
 - Een venster toont de voortgang: hoeveel er gekopieerd is, de snelheid, de resterende tijd en de laatste gecontroleerde bestanden. Meteen na het kopiëren krijgen de bestanden op de kaart hun bolletje, en de kopieën verschijnen met het label "nieuw".
@@ -165,7 +169,7 @@ Op de startpagina:
 
 Later aanpassen: menu **Free Space › Teaminstellingen** (Cmd + ,; bij een catalogus die alleen op je Mac staat heet het **Projectinstellingen**), of onderaan de webpagina op **Instellingen**. Opnieuw beginnen kan via **Free Space › Welkomstscherm opnieuw tonen**.
 
-**Huisstijl.** Bij de instellingen (en in het welkomstscherm) kies je de kleur van je catalogus: knoppen, selectie en balken krijgen die kleur. Kies "Kleur van Free Space" of "Eigen kleur". Een eigen kleur typ je als kleurcode (bv. `#FF6A00`), of klik op het kleurvakje: in het kleurvenster neem je met het pipet een kleur van je scherm, bv. uit je logo of website die je even openzet. Daaronder kies je de kleur van de letters op die kleur, bv. op de knoppen: automatisch, wit, zwart of een eigen kleur. Het logo en de voortgangsbalk van het kopieervenster veranderen niet.
+**Huisstijl.** Bij de instellingen (en in het welkomstscherm) kies je de kleur van je catalogus: knoppen, selectie en balken krijgen die kleur. Kies "Kleur van Free Space" of "Eigen kleur". Een eigen kleur typ je als kleurcode (bv. `#FF6A00`), of klik op het kleurvakje: in het kleurvenster neem je met het pipet een kleur van je scherm, bv. uit je logo of website die je even openzet. Daaronder kies je de kleur van de letters op die kleur, bv. op de knoppen: automatisch, wit, zwart of een eigen kleur. Bij **Achtergrond** kies je "Donker van Free Space" of een eigen kleur, op dezelfde manier. Bij een lichte achtergrond worden de letters vanzelf donker, en in de Mac-app krijgt de balk bovenaan dezelfde kleur. Het logo en de voortgangsbalk van het kopieervenster veranderen niet.
 
 **Teaminstellingen** staan in de catalogus zelf, dus op Home Assistant of de server. Verandert iemand de mapstructuur, dan krijgt iedereen die automatisch.
 
@@ -189,6 +193,8 @@ Je kan meerdere catalogi hebben, bv. Thuis en Werk, en bovenaan in het venster w
 **Aan welke Mac hangt een schijf?** In de browser zie je bij een schijf een groen bolletje met "aan MacBook Jan" als ze nu aan een Mac met Free Space hangt.
 
 ## 10. Instellingen
+
+**Free Space blijft werken op de achtergrond.** Sluit je het venster of druk je op Cmd+Q, dan verdwijnt Free Space uit het Dock maar blijft het schijven en kaarten inlezen. Openen doe je met het icoontje in de menubalk. Helemaal stoppen kan ook daar, met **Helemaal stoppen…**. Zet **Openen bij inloggen** aan, dan start het vanzelf mee.
 
 In het menu van Free Space (menubalk):
 - **Kaarten automatisch inlezen** en **Schijven automatisch inlezen** aan of uit.
