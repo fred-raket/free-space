@@ -69,6 +69,21 @@ enum Staging {
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(e))
     }
 
+    /// Een heel pakket in één keer op zijn plek zetten. parts: pad binnen het pakket en waar de gecontroleerde kopie staat.
+    /// Alleen als er nog niets staat en de tijdelijke map precies deze bestanden bevat; anders false (dan bestand per bestand).
+    static func placeFolder(_ parts: [(rel: String, at: URL)], to: URL) -> Bool {
+        let fm = FileManager.default
+        guard let p = parts.first, p.at.path.hasSuffix("/" + p.rel) else { return false }
+        let from = String(p.at.path.dropLast(p.rel.count + 1))
+        // niet de map van Wrangle zelf (daar staat ook ascmhl in): die heeft altijd de tijdelijke map als ouder
+        let c = (from as NSString).pathComponents
+        guard let i = c.lastIndex(of: folder), c.count > i + 3 else { return false }
+        guard parts.allSatisfy({ $0.at.path == from + "/" + $0.rel }), !fm.fileExists(atPath: to.path) else { return false }
+        let have = Offload.files(URL(fileURLWithPath: from, isDirectory: true)).map { relative($0.0.path, to: from) }
+        guard Set(have) == Set(parts.map { $0.rel }) else { return false }
+        return (try? place(URL(fileURLWithPath: from, isDirectory: true), to)) != nil
+    }
+
     /// Tijdelijke mappen weghalen (alleen onze eigen map, met kopieën en de ascmhl van Wrangle).
     static func clean(_ dirs: [URL]) {
         for d in dirs {
@@ -116,16 +131,17 @@ enum Staging {
     /// Bestanden kopiëren naar de tijdelijke map op de schijf (en op de backup tegelijk).
     /// Wat Wrangle niet aankan (weigert vooraf), komt niet terug in `main` of `failed`: dat kopieert Free Space zelf.
     static func copy(_ files: [File], mainRoot: URL, backupRoot: URL?, title: String,
-                     progress: @escaping (String, Double, Double, Double?) -> Void, stopped: @escaping () -> Bool) -> Ready {
+                     progress: @escaping (String, Double, Int, Double, Double?) -> Void, stopped: @escaping () -> Bool) -> Ready {
         var ready = Ready()
         let fm = FileManager.default
+        var filesBefore = 0
         let total = max(files.reduce(Int64(0)) { $0 + $1.size }, 1)
         var before: Int64 = 0
         let roots = [mainRoot] + (backupRoot.map { [$0] } ?? [])
         for g in groups(files) {
             if stopped() || ready.paused { break }
             let size = g.files.reduce(Int64(0)) { $0 + $1.size }
-            defer { before += size }
+            defer { before += size; filesBefore += g.files.count }
             let id = UUID().uuidString
             let dirs = roots.map { $0.appendingPathComponent(folder, isDirectory: true).appendingPathComponent(id, isDirectory: true) }
             var items: [Item] = []
@@ -151,14 +167,16 @@ enum Staging {
                 clean(dirs)
                 continue
             }
+            let est = CopyEta(items.map { (path: $0.src, size: $0.size) })
             let r = Wrangle.offload(URL(fileURLWithPath: g.base, isDirectory: true), to: dirs, name: "kopie", only: items.map { $0.src },
                                     onJob: { job in
                 do { try save(job) } catch { appLog("Plan bewaren lukt niet: \(error.localizedDescription)") }
-            }, scanned: { _, _ in }, progress: { stage, done, tot, bps, eta in
+            }, scanned: { _, _ in }, progress: { stage, done, tot, bps, _ in
                 let f = tot > 0 ? Double(done) / Double(tot) : 0
                 let verify = stage.hasPrefix("verif")
                 let part = verify ? 0.5 + f * 0.5 : f * 0.5
-                progress(verify ? "Controleren" : "Kopiëren", (Double(before) + part * Double(size)) / Double(total), bps, eta.map { verify ? $0 : $0 * 2 })
+                progress(verify ? "Controleren" : "Kopiëren", (Double(before) + part * Double(size)) / Double(total),
+                         filesBefore + est.filesDone(Int64(f * Double(est.bytes))), bps, est.left(verify: verify, fraction: f))
             }, stopped: stopped)
             if r.outcome == "paused" {
                 // de kaart viel weg: alles laten staan, het gaat verder zodra ze er weer in zit

@@ -12,8 +12,16 @@ final class LiveThumbHandler: NSObject, WKURLSchemeHandler {
     private let cache = NSCache<NSString, NSData>()
     private var active = Set<ObjectIdentifier>()
     private let lock = NSLock()
-    private let queue = DispatchQueue(label: "live-thumbs", qos: .userInitiated, attributes: .concurrent)
-    private let limit = DispatchSemaphore(value: 4)       // niet te veel tegelijk (bv. een lange map met foto's)
+    /// Niet te veel tegelijk (bv. een lange map met foto's). Een OperationQueue laat de rest wachten zonder een thread
+    /// bezet te houden. Met een semafoor in een gewone queue hield elk wachtend beeldje een thread vast: vanaf 64 was er
+    /// geen enkele meer over, ook niet voor het antwoord van Quick Look of het venster "kies een map", en liep de app vast.
+    private let queue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "live-thumbs"
+        q.qualityOfService = .userInitiated
+        q.maxConcurrentOperationCount = 4
+        return q
+    }()
 
     override init() {
         super.init()
@@ -29,9 +37,7 @@ final class LiveThumbHandler: NSObject, WKURLSchemeHandler {
         let q = Dictionary(uniqueKeysWithValues: (comps.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         guard let disk = q["disk"], let path = q["path"], !path.contains("/../") else { return fail(task, id) }
         let size = CGFloat(min(max(Int(q["s"] ?? "") ?? 96, 32), 1024))
-        queue.async {
-            self.limit.wait()
-            defer { self.limit.signal() }
+        queue.addOperation {
             guard self.isActive(id) else { return }
             guard let root = Offload.mount(disk) else { return self.fail(task, id) }
             let file = root.appendingPathComponent(String(path.drop(while: { $0 == "/" })))

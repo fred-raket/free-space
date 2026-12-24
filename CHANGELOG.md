@@ -1,5 +1,16 @@
 # Wat er veranderd is
 
+## 1.2.1
+
+- **Free Space loopt niet meer vast bij mappen met veel foto's of video's.** Dat gebeurde vooral bij het kiezen van een map (twee mappen vergelijken, een plaats kiezen) terwijl er nog veel miniaturen gemaakt werden.
+  - **Waarom:** elke miniatuur die op haar beurt wachtte, hield een werkplek van de app bezet. Vanaf 64 was er geen enkele meer vrij, ook niet voor het venster van macOS.
+- **Duidelijk klaar.** Het kopieervenster wordt groen met een vinkje, en toont hoeveel er gekopieerd is en hoelang het duurde. Is alles gelukt, dan sluit het na 15 seconden vanzelf (niet zolang je muis erop staat).
+  - Bij een hele kaart, bij een fout en bij bestanden met dezelfde naam blijft het venster staan, zodat je het zeker ziet. Lukt niet alles, dan is het oranje.
+- **Sneller klaar bij veel kleine bestanden.** Na het kopiëren kreeg elk bestand apart zijn plek. Een pakket dat al klaarstaat (bv. de voorbeelden van Lightroom of een RED-clip) gaat nu in één keer.
+  - **Waarom:** bij 1325 bestanden op een ExFAT-schijf duurde alleen dat al ongeveer een minuut.
+- **De resterende tijd klopt beter.** Free Space rekent nu apart met de tijd per bestand en per MB. Bij een Lightroom-catalogus met veel kleine bestanden vooraan stond er "1 u 39 min" voor een kopie van 3,5 minuut.
+- Het kopieervenster toont het aantal echte bestanden (een pakket telde als één), en welke map of kaart je kopieert.
+
 ## 1.2.0
 
 - **Kopiëren met Wrangle.** Alles wat Free Space kopieert (hele kaart, losse bestanden, mappen, submap per camera, slepen en verplaatsen naar een andere schijf) gaat nu via [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers, dat in de app zit.

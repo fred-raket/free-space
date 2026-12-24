@@ -53,12 +53,12 @@ Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
 ## Versies en release
 
 Bij een nieuwe versie samen ophogen:
-- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 25);
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 26);
 - `free_space/config.yaml`: `version`;
 - `free_space/app/server.py`: `VERSION`;
 - `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
 
-Laatste release: v1.2.0.
+Laatste release: v1.2.1.
 Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
 cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Space.app" dmg/ && ln -sf /Applications dmg/Applications && hdiutil create -volname "Free Space" -srcfolder dmg -ov -format UDZO ~/Desktop/FreeSpace-mac.dmg && rm -rf dmg
@@ -89,6 +89,10 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - "Downloads toevoegen ging niet" (Fred): hersteld op 23 december 2026 (1.2.0, niet getest door Fred in de app). "Map toevoegen" en "Mac nu bijwerken" bij de Mac gingen in de app naar `indexPick` (schijf kiezen, weigert de Mac); nu `macFolder` > `macFolderPicked` en `macNow`. Alleen mappen rechtstreeks in de thuismap. `runMac` neemt de mappenlijst uit de werkkopie zolang er wijzigingen in de wachtrij staan.
 
 ## Meenemen bij de volgende bouw
+
+- GEBOUWD 24 december 2026 (1.2.1, niet getest door Fred in de app): vastlopen bij "twee mappen vergelijken" hersteld (`LiveThumb.swift`: `OperationQueue` met 4 tegelijk; een semafoor in een gewone queue hield 64 threads vast, dan antwoordt ook `NSOpenPanel` niet meer. Nooit in een concurrent of globale queue op een semafoor wachten per item). Nagebootst met 300 beeldjes.
+- GEBOUWD 24 december 2026 (1.2.1, idem): klaar-scherm (`finish(stay:)`, `countDown`), `CopyEta.swift` (tijd per bestand en per byte, volgorde van Wrangle = op pad), `Staging.placeFolder` (pakket in één keer op zijn plek), `Offload.relPath` zonder `standardizedFileURL` (traag op ExFAT). Getest met ExFAT-schijfkopieën: backup, zelfde naam, stoppen, verplaatsen, crash tijdens kopiëren en tijdens het plaatsen, hele kaart.
+- Snel inlezen met `getattrlistbulk` gemeten (24 december 2026): Mac zelf 4 tot 6 keer sneller, T9 (ExFAT) geen winst. Niet ingebouwd.
 
 - GEBOUWD (1.1.1, niet getest door Fred): "aangesloten" op volume-ID (`__scMountedIds` uit `pushMounted`, `diskOn(d)`/`mountName(d)` in de pagina); bij catalogus verwijderen `Prefs.forgetDisks(ofCatalog:)`. De server `PRESENCE` (andere Macs, op naam) is niet veranderd.
 - GEBOUWD 23 december 2026 (1.2.0, niet getest door Fred in de app): Nieuw project met twee knoppen, locatie 1 en 2 (`pickPlace` > `npPlace`, `newProject(backupIn:)`, `backupPair` in `run`); de app onthoudt de gekozen mappen zelf, de pagina stuurt geen pad. Rondje met de voortgang bij de schijf en regel onderaan (`CopyProgressWindow.pageJS`, `__scCopies`, `copyState`, commando `showCopy`); kopieervenster sluiten = verbergen. Kaart verdween uit de lijst door een nieuwe kopie van Home Assistant: `Sync.swift` kijkt nu ook na het ophalen naar `pinned`.

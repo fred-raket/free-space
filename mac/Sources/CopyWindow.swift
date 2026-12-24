@@ -40,6 +40,11 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
     private var recent: [String] = []
     private var folder: String?
     private var finished = false
+    private var statNames: [NSTextField] = []
+    private let doneIcon = NSImageView()
+    private let started = Date()
+    private var closeTimer: Timer?
+    private var closeIn = 15
     /// Gelezen door de kopieer-thread.
     private(set) var stopped = false
 
@@ -122,7 +127,9 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
             let v = NSTextField(labelWithString: "–")
             v.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
             statValues.append(v)
-            let c = NSStackView(views: [CopyProgressWindow.small(name), v])
+            let head = CopyProgressWindow.small(name)
+            statNames.append(head)
+            let c = NSStackView(views: [head, v])
             c.orientation = .vertical
             c.alignment = .leading
             c.spacing = 3
@@ -162,8 +169,10 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
         notifyBox.isHidden = !HANotify.possible
         notifyBox.toolTip = "Home Assistant stuurt een melding naar de telefoon van \(Prefs.userName ?? "de gebruiker") als het kopiëren klaar is."
 
-        let head = NSStackView(views: [titleLabel, NSView(), percentLabel])
+        let head = NSStackView(views: [doneIcon, titleLabel, NSView(), percentLabel])
         head.orientation = .horizontal
+        doneIcon.isHidden = true
+        doneIcon.setContentHuggingPriority(.required, for: .horizontal)
         let fileHead = NSStackView(views: [fileLabel, NSView(), phaseLabel])
         fileHead.orientation = .horizontal
         let sep = NSBox()
@@ -206,6 +215,7 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: win, queue: .main) { [weak self] _ in
             guard let self = self else { return }
             if !self.finished { self.stopped = true }
+            self.closeTimer?.invalidate()
             CopyProgressWindow.all.removeAll { $0 === self }
             CopyProgressWindow.push()
         }
@@ -249,29 +259,69 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
         recentLabel.stringValue = recent.joined(separator: "\n")
     }
 
-    func finish(ok: Bool, text: String, folder: String?) {
+    /// Alles is gecontroleerd, de bestanden krijgen nu hun echte plek.
+    func placing(_ n: Int, of total: Int) {
+        guard !finished else { return }
+        phaseLabel.stringValue = "OP HUN PLEK ZETTEN"
+        fileLabel.stringValue = "Gecontroleerd. Bestanden op hun plek zetten: \(n) van \(total)"
+        fileBar.doubleValue = Double(n) / Double(max(total, 1))
+        statValues[2].stringValue = "–"
+        statValues[3].stringValue = "bijna klaar"
+    }
+
+    /// Het einde: groen met een vinkje, of oranje als niet alles lukte. Ging alles goed, dan sluit het venster na
+    /// 15 seconden vanzelf. stay = blijven staan (een kaart, of iets wat je moet lezen).
+    func finish(ok: Bool, text: String, folder: String?, stay: Bool = false) {
         finished = true
         self.ok = ok
         if ok { pct = 100 }
         self.folder = folder
         defer { CopyProgressWindow.push() }
         totalBar.doubleValue = 1
+        let tint: NSColor = ok ? .systemGreen : .systemOrange
+        totalBar.solid = tint
         percentLabel.stringValue = ok ? "100%" : percentLabel.stringValue
+        if ok { percentLabel.textColor = tint }
+        doneIcon.image = NSImage(systemSymbolName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill", accessibilityDescription: ok ? "Klaar" : "Let op")?
+            .withSymbolConfiguration(.init(pointSize: 22, weight: .semibold))
+        doneIcon.contentTintColor = tint
+        doneIcon.isHidden = false
+        titleLabel.font = .systemFont(ofSize: 19, weight: .bold)
+        window?.title = ok ? "Klaar: \(name)" : "Niet alles gelukt: \(name)"
         fileBar.isHidden = true
         phaseLabel.stringValue = ""
         titleLabel.stringValue = ok ? "Klaar: alles gekopieerd en gecontroleerd" : "Klaar, maar niet alles is gelukt"
-        titleLabel.textColor = ok ? NSColor.systemGreen : NSColor.systemOrange
+        titleLabel.textColor = tint
         fileLabel.stringValue = text
         fileLabel.lineBreakMode = .byWordWrapping
         fileLabel.maximumNumberOfLines = 4
+        if ok {
+            for i in 0...1 { if let all = statValues[i].stringValue.components(separatedBy: " / ").last { statValues[i].stringValue = all } }
+        }
         statValues[2].stringValue = "–"
-        statValues[3].stringValue = "–"
-        footLabel.stringValue = "De catalogus wordt nu bijgewerkt. Het MHL-rapport staat in de projectmap."
+        statNames[3].stringValue = "DUUR"
+        statValues[3].stringValue = Offload.duration(Date().timeIntervalSince(started))
+        footLabel.stringValue = "De catalogus wordt nu bijgewerkt."
         notifyBox.isEnabled = false
         stopButton.title = "Sluiten"
         stopButton.isEnabled = true
         stopButton.keyEquivalent = "\r"
         finderButton.isHidden = folder == nil
+        if ok && !stay { countDown() }
+    }
+
+    /// Vanzelf sluiten. Wacht zolang de muis op het venster staat. Is het verborgen, dan blijft het groene rondje in het hoofdvenster staan.
+    private func countDown() {
+        stopButton.title = "Sluiten (\(closeIn))"
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] t in
+            guard let self = self, let w = self.window else { t.invalidate(); return }
+            if !w.isVisible || w.frame.contains(NSEvent.mouseLocation) { return }
+            self.closeIn -= 1
+            if self.closeIn <= 0 { t.invalidate(); w.close(); return }
+            self.stopButton.title = "Sluiten (\(self.closeIn))"
+        }
+        RunLoop.main.add(t, forMode: .common)
+        closeTimer = t
     }
 
     @objc private func notifyChanged() { notifyWanted = notifyBox.state == .on }
@@ -284,6 +334,8 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func showFinder() {
+        closeTimer?.invalidate()
+        stopButton.title = "Sluiten"
         if let f = folder { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: f) }
     }
 }
@@ -292,6 +344,8 @@ final class CopyProgressWindow: NSWindowController, NSWindowDelegate {
 final class FSBar: NSView {
     private let h: CGFloat
     var doubleValue: Double = 0 { didSet { needsDisplay = true } }
+    /// Eén kleur in plaats van het blauwe verloop (groen of oranje op het einde).
+    var solid: NSColor? { didSet { needsDisplay = true } }
 
     init(height: CGFloat) {
         h = height
@@ -314,6 +368,7 @@ final class FSBar: NSView {
         let w = max(r.height, r.width * CGFloat(v))
         let fill = NSRect(x: r.minX, y: r.minY, width: w, height: r.height)
         let path = NSBezierPath(roundedRect: fill, xRadius: radius, yRadius: radius)
+        if let c = solid { c.setFill(); path.fill(); return }
         let g = NSGradient(starting: NSColor(srgbRed: 0x16 / 255.0, green: 0x36 / 255.0, blue: 0xd8 / 255.0, alpha: 1),
                            ending: NSColor(srgbRed: 0x2e / 255.0, green: 0xcd / 255.0, blue: 0xd8 / 255.0, alpha: 1))
         g?.draw(in: path, angle: 0)
