@@ -10,8 +10,9 @@ Free Space is een gratis catalogus van al je schijven, SD-kaarten en projecten. 
 
 ## Wat het doet
 
-- **Alles terugvinden.** Elke schijf, kaart en map in één catalogus. Zoeken op naam, bladeren in kolommen zoals in de Finder.
-- **SD- en CF-kaarten veilig binnenhalen.** Steek een kaart in, kies "Nieuw project", en de bestanden worden gekopieerd en gecontroleerd met een controlegetal (xxHash64, zoals Silverstack en ShotPut). De controlegetallen staan in de catalogus, niet tussen je beelden; een MHL-rapport maak je op vraag. Je ziet per bestand of het al ergens anders staat. Met één vinkje gaat er meteen een backup naar een tweede schijf.
+- **Alles terugvinden.** Elke schijf, kaart en map in één catalogus, met kolommen om te bladeren zoals in de Finder.
+- **Zoeken zoals je het onthoudt.** Op naam, op datum ("vestrock augustus", "vorige week"), op plaats ("hulst") en op toestel ("drone", "mavic 3", "iphone"), ook samen: "drone hulst". Verklein de resultaten met jaar, foto of video, toestel, plaats of schijf. Plaats en toestel leest de Mac-app uit de bestanden zelf, zonder internet.
+- **SD- en CF-kaarten veilig binnenhalen, met [Wrangle](https://github.com/joennespreuwers/wrangle).** Steek een kaart in, kies "Nieuw project" of "Hele kaart", en elke kopie wordt teruggelezen en gecontroleerd. Met één keuze gaat er meteen een backup naar een tweede schijf. Je ziet per bestand of het al ergens anders staat.
 - **Slepen, kopiëren en plakken** tussen schijven en mappen, altijd gecontroleerd. Met Cmd verplaats je.
 - **Twee mappen vergelijken** en wat ontbreekt overzetten, ook als een van de schijven in de kast ligt.
 - **Melding op je telefoon** via Home Assistant als het kopiëren klaar is.
@@ -21,6 +22,18 @@ Free Space is een gratis catalogus van al je schijven, SD-kaarten en projecten. 
 - **Werkt offline.** De Mac-app houdt een kopie bij en geeft wijzigingen door zodra er weer verbinding is.
 
 Alles wat Free Space kan en hoe je het gebruikt, staat in de **[Handleiding](HANDLEIDING.md)**. Wat er per versie veranderd is, staat in **[CHANGELOG.md](CHANGELOG.md)**.
+
+## Kopiëren met Wrangle
+
+De Mac-app kopieert met **[Wrangle](https://github.com/joennespreuwers/wrangle)** van Joenne Spreuwers, een open programma dat gemaakt is om camerakaarten veilig over te zetten. Het zit in de app, je hoeft niets apart te installeren.
+
+- **Elke kopie wordt teruggelezen** van de schijf en vergeleken met het origineel. Pas daarna krijgt het bestand zijn plek.
+- **Naar twee schijven tegelijk:** je project en je backup in één keer.
+- **Er wordt nooit iets overschreven,** en Free Space wist of formatteert nooit een kaart.
+- **Onderbroken?** Sluit de kaart en de schijf opnieuw aan en Free Space maakt de kopie af.
+- **Hele kaart:** Wrangle leest de kaart een tweede keer en zet er een map `ascmhl` bij, het bewijs dat ook andere programma's kunnen lezen.
+
+Free Space doet de rest: projectmappen aanmaken, sorteren per camera en onthouden waar alles staat.
 
 ## Waarom xxHash64 om te controleren
 
@@ -32,7 +45,7 @@ Als controlegetal gebruiken we **xxHash64**, niet MD5:
 - **Even betrouwbaar** om kopieerfouten te vinden. Dat MD5 "gekraakt" is, gaat over beveiliging, niet over het vinden van fouten bij het kopiëren.
 - **De standaard op de set.** Silverstack, ShotPut Pro en OffShoot (Hedge) gebruiken het ook. Een MHL-rapport uit Free Space kunnen die programma's lezen.
 
-De controlegetallen bewaart Free Space in de catalogus, net als de miniaturen. Er komen dus geen extra bestanden tussen je beelden. Bij elk bestand zie je rechts wanneer het gecontroleerd is. Moet je beelden met een MHL-rapport bezorgen, bv. aan een klant of montagehuis, dan klik je rechts bij de map op **MHL-rapport maken**. Wie toch bij elke kopie een .mhl-bestand wil, zet dat aan in het menu.
+De controlegetallen bewaart Free Space in de catalogus, net als de miniaturen. Er komen dus geen extra bestanden tussen je beelden, behalve als je een hele kaart kopieert (map `ascmhl`). Bij elk bestand zie je rechts wanneer het gecontroleerd is. Moet je beelden met een MHL-rapport bezorgen, bv. aan een klant of montagehuis, dan klik je rechts bij de map op **MHL-rapport maken**. Bij het kopiëren kan je ook meteen kiezen om er een .mhl-bestand bij te zetten.
 
 Daarnaast leest en schrijft Free Space tegelijk: terwijl een stuk weggeschreven wordt, wordt het volgende al gelezen.
 
@@ -124,6 +137,8 @@ Gemaakt door [Fred Raket](https://fredraket.be).
 
 Free Space kopieert met [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers (Mozilla Public License 2.0), dat ongewijzigd in de Mac-app zit. De broncode van Wrangle staat op GitHub en [crates.io](https://crates.io/crates/wrangle).
 
+De plaatsnamen komen van [GeoNames](https://www.geonames.org) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
 Het logo is gebaseerd op het icoon `harddisk` uit [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-licentie 2.0).
 
 ---
@@ -137,8 +152,9 @@ Free Space is a free catalogue of all your drives, SD cards and projects. Search
 
 ## Features
 
-- **Find everything.** Every drive, card and folder in one catalogue. Search by name, browse in Finder-style columns.
-- **Safe card offload.** Insert a card, choose "New project", and files are copied and verified with a checksum (xxHash64, like Silverstack and ShotPut). Checksums are kept in the catalogue, not between your footage; an MHL report is made on request. You see per file whether it already exists elsewhere. One checkbox adds a backup to a second drive.
+- **Find everything.** Every drive, card and folder in one catalogue, with Finder-style columns.
+- **Search the way you remember.** By name, by date, by place ("hulst") and by device ("drone", "mavic 3", "iphone"), or combined: "drone hulst". Narrow the results by year, photo or video, device, place or drive. The Mac app reads place and device from the files themselves, without internet. Dates are understood in Dutch for now.
+- **Safe card offload, powered by [Wrangle](https://github.com/joennespreuwers/wrangle).** Insert a card, choose "New project" or the whole card, and every copy is read back and verified. One choice adds a backup to a second drive. You see per file whether it already exists elsewhere.
 - **Drag, copy and paste** between drives and folders, always verified. Hold Cmd to move.
 - **Compare two folders** and copy what is missing, even when one of the drives is on the shelf.
 - **Notification on your phone** via Home Assistant when copying is done.
@@ -149,9 +165,21 @@ Free Space is a free catalogue of all your drives, SD cards and projects. Search
 
 A full user guide (in Dutch) is in **[HANDLEIDING.md](HANDLEIDING.md)**. What changed per version is in **[CHANGELOG.md](CHANGELOG.md)** (Dutch).
 
+## Copying with Wrangle
+
+The Mac app copies with **[Wrangle](https://github.com/joennespreuwers/wrangle)** by Joenne Spreuwers, an open source tool built for offloading camera cards. It is bundled with the app, so there is nothing extra to install.
+
+- **Every copy is read back** from the drive and compared with the original. Only then does the file get its place.
+- **Two drives at once:** your project and your backup in one go.
+- **Nothing is ever overwritten,** and Free Space never erases or formats a card.
+- **Interrupted?** Reconnect the card and the drive, and Free Space finishes the copy.
+- **Whole card:** Wrangle reads the card a second time and adds an `ascmhl` folder, proof that other tools can read too.
+
+Free Space does the rest: creating project folders, sorting per camera and remembering where everything is.
+
 ## Why xxHash64
 
-Copying in the Finder never reads the copy back. Free Space re-reads every copy from the drive and compares it with the original using a checksum; only then does the file get its real name. We use **xxHash64** instead of MD5: MD5 manages roughly 0.5 to 1 GB per second on a Mac, which becomes the bottleneck with large files from fast cards (RED clips on CFexpress, for example). xxHash64 is many times faster, just as reliable for catching copy errors, and the standard in Silverstack, ShotPut Pro and OffShoot (Hedge), which can read an MHL report from Free Space. Reading and writing also happen at the same time. Checksums are stored in the catalogue (like thumbnails), so no extra files end up next to your footage; click **MHL-rapport maken** on a folder when you need a report for a client.
+Copying in the Finder never reads the copy back. Free Space re-reads every copy from the drive and compares it with the original using a checksum; only then does the file get its real name. We use **xxHash64** instead of MD5: MD5 manages roughly 0.5 to 1 GB per second on a Mac, which becomes the bottleneck with large files from fast cards (RED clips on CFexpress, for example). xxHash64 is many times faster, just as reliable for catching copy errors, and the standard in Silverstack, ShotPut Pro and OffShoot (Hedge), which can read an MHL report from Free Space. Reading and writing also happen at the same time. Checksums are stored in the catalogue (like thumbnails), so no extra files end up next to your footage (except the `ascmhl` folder when you copy a whole card); click **MHL-rapport maken** on a folder when you need a report for a client.
 
 ## Solo or with your team
 
@@ -196,5 +224,7 @@ Free Space is free software under the **GNU General Public License v3.0** (see `
 Made by [Fred Raket](https://fredraket.be).
 
 Copying is done with [Wrangle](https://github.com/joennespreuwers/wrangle) by Joenne Spreuwers (Mozilla Public License 2.0), bundled unmodified in the Mac app. Its source code is on GitHub and [crates.io](https://crates.io/crates/wrangle).
+
+Place names come from [GeoNames](https://www.geonames.org) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 The logo is based on the `harddisk` icon from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache License 2.0).

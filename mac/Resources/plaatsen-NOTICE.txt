@@ -1,0 +1,6 @@
+Plaatsenlijst
+=============
+
+plaatsen.xz is gemaakt uit de lijsten van GeoNames (https://www.geonames.org),
+licentie Creative Commons Naamsvermelding 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Ingekort en herschikt voor Free Space met mac/plaatsen/maak.py.

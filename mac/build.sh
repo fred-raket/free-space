@@ -26,6 +26,8 @@ APP="build/Free Space.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp build/Schijfcatalogus "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
+# plaatsenlijst voor zoeken op plaats (GeoNames, CC BY 4.0)
+cp plaatsen/plaatsen.xz Resources/plaatsen-NOTICE.txt "$APP/Contents/Resources/"
 # de catalogus-server (Python): naast de app, of uit de add-on-map in de repository
 if [ -d server ]; then SRV=server; else SRV=../free_space/app; fi
 cp -R "$SRV" "$APP/Contents/Resources/server"

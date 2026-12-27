@@ -53,12 +53,12 @@ Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
 ## Versies en release
 
 Bij een nieuwe versie samen ophogen:
-- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 26);
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 27);
 - `free_space/config.yaml`: `version`;
 - `free_space/app/server.py`: `VERSION`;
 - `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
 
-Laatste release: v1.2.1.
+Laatste release: v1.3.0.
 Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
 BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
@@ -102,6 +102,8 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 - GEBOUWD 24 december 2026 (na 1.2.1, niet uitgebracht): Twee mappen vergelijken met namen in plaats van links/rechts (`fcNames` in de pagina; koppen in `head()` van `renderCompare`).
 
 - GEBOUWD (niet getest door Fred): stoppen bij uitwerpen (`Eject.swift`, `EjectGuard`: DiskArbitration-goedkeuring bij elk uitwerpen, stopt inlezen/miniaturen/kaart op die schijf, wacht hoogstens 3 s). Getest met een schijfkopie en `diskutil unmount`.
+- GEBOUWD 27 december 2026 (niet getest door Fred in de app): zoeken op toestel en filterbalk. `CameraID.dji` leest de naam uit de eerste 64 KB van `mdat` (lengte in de byte ervoor), anders `CameraID.of`. De app stuurt de ruwe naam (tabel `cams`), de server vertaalt (`cam_info`, `DJI_CODES`; FC8383 = O3 volgens Freds eigen mappen), dus een nieuw toestel vraagt geen nieuwe inlezing. `file_gps.v` = 2: ook het toestel gelezen. Filters in de pagina: `S.flt`, `filterBar`, `searchOptions`. Zoeken op lens wil Fred niet.
+- GEBOUWD 27 december 2026: zichtbare status in het venster (`Jobs.pageState`/`say`, `ThumbJobs.placeStatus` > `__scJob`, `jobState` in de pagina, `#jobpill` en `#ftBack`).
 - Bij het inladen van een kaart ook sorteren kunnen, bv. nieuwste bestanden eerst (Fred, 11 december 2026). Nu blijven kaarten altijd op opnametijd (oudste eerst), zonder keuze.
 - Venster "nieuwe schijf" (`newDiskDialog`, `runModal` in `Jobs.runVolume`) blokkeert de hele rij: op een andere Mac wachtte het 16 uur, intussen werd niets ingelezen (11 december 2026). Venster altijd vooraan, andere schijven intussen laten inlezen, na "Nu niet" een tijd niet meer vragen. Ook: logtekst "inlezen gestart (via Home Assistant)" bij een catalogus alleen op de Mac klopt niet.
 
@@ -122,7 +124,7 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 - Zoekbalk een beetje zoals Apple Foto's. Voorstel (nog met Fred te bekijken): suggesties tijdens het typen (projecten, schijven, periodes, soort bestand, later camera en lens), gekozen suggesties als blokje in de zoekbalk die je kan combineren en wegklikken, recente zoekopdrachten, resultaten in groepen met miniaturen. Bouwt voort op `dateQuery` en `search_dated`.
   - GEBOUWD 27 december 2026: de milde suggesties (`suggest` in de pagina, `SUGGEST_MIN` 5, `SUGGEST_MAX` 3; één regel boven de resultaten). De rest nog niet.
   - Suggesties heel mild (Fred, 27 december 2026: "geen spam"): niets bij een paar letters, pas als er een duidelijk woord staat (bv. "bureau"). Voorstel: pas vanaf ongeveer 5 letters (alleen het aantal letters telt, niet wachten op een pauze in het typen: beslist door Fred), hoogstens 3, alleen bij een sterke overeenkomst, nooit over de resultaten heen; niets passends = niets tonen.
-- Zoeken op plaats (gevraagd 27 december 2026, nog niet beginnen): "hulst" vindt ook foto's en dronebeelden die daar gemaakt zijn, op GPS. Mappen en projecten met "hulst" in de naam altijd eerst, daarna pas de beelden op plaats. Alleen de getypte plaatsnaam naar internet (en het antwoord bewaren), nooit de coördinaten van de beelden. DJI-foto's (Mavic 3 Pro) hebben GPS in de EXIF.
+- GEBOUWD 27 december 2026 (niet getest door Fred in de app): zoeken op plaats. `Places.swift` (`GPS`: foto via ImageIO, `.SRT` naast de video, QuickTime ISO6709; `PlaceList`: dichtstbijzijnde plaats, hoogstens 25 km; `ThumbJobs.readPlaces` na het inlezen van een schijf of de Mac, bestanden die alleen in de cloud staan worden niet geopend). Tabellen `file_gps` (naam + grootte, coördinaten, verwijzing; ook een rij zonder GPS = nagekeken) en `places` (elke plaats één keer, met gemeente en alle namen), `/api/gps_have`, `/api/gps`, `/api/search_media`, `/api/search_options`. Mappen met de plaatsnaam in het pad altijd eerst, de groep "Gemaakt in ..." eronder. Lijst: `mac/plaatsen/plaatsen.xz` (4 MB, GeoNames CC BY 4.0), maken met `maak.py`. Niets naar internet. Een keepLocal-catalogus heeft ook de nieuwe add-on op Home Assistant nodig.
 
 ## Ideeën voor later (niet beginnen zonder dat Fred het vraagt)
 

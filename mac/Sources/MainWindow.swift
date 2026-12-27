@@ -305,6 +305,14 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             lastOthers = o
             web.evaluateJavaScript("window.__scOthers = \(o); if(window.loadDisks) loadDisks();", completionHandler: nil)
         }
+        // wat er bezig is naar de pagina (alleen als er iets veranderde)
+        if mode == .online || mode == .local {
+            let j = Welcome.json(Jobs.shared.pageState())
+            if j != lastJob {
+                lastJob = j
+                web.evaluateJavaScript("window.__scJob = \(j); if(window.jobState) jobState();", completionHandler: nil)
+            }
+        }
         // voortgang van de miniaturen naar de pagina (alleen als er iets veranderde)
         guard mode == .online || mode == .local,
               let d = try? JSONSerialization.data(withJSONObject: ThumbJobs.shared.pageState()),
@@ -313,6 +321,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         web.evaluateJavaScript("window.__scThumbs = \(s); if(window.thumbState) thumbState();", completionHandler: nil)
     }
     private var lastThumbs = "{}"
+    private var lastJob = "{}"
     /// Vrije plaats zoals laatst aan de pagina doorgegeven (naam -> bytes), om veranderingen op te merken.
     private var lastFree: [String: Int64] = [:]
     private var freeTimer: Timer?
@@ -491,7 +500,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         if let j = pendingJoin { prefs["join"] = j }          // de pagina meldt obJoinSeen als ze het heeft
         let code = "window.__scApp = true; window.__scMounted = \(js(names)); window.__scMountedIds = \(js(ids)); window.__scVolumes = \(js(infos)); window.__scThumbs = \(lastThumbs); "
             + "window.__scDest = \(js(dests)); window.__scPrefs = \(js(prefs)); window.__scOthers = \(js(Jobs.shared.othersOnline)); if(window.__scApply) window.__scApply(); if(window.loadDisks) loadDisks(); "
-            + "if(window.obNative) obNative(); " + CopyProgressWindow.pageJS
+            + "if(window.obNative) obNative(); window.__scJob = \(Welcome.json(Jobs.shared.pageState())); if(window.jobState) jobState(); " + CopyProgressWindow.pageJS
         web.evaluateJavaScript(code, completionHandler: nil)
     }
 

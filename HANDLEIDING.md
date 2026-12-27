@@ -106,6 +106,9 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 ## 5. Zoeken en bladeren
 
 - **Zoeken** in alle schijven tegelijk, op naam van bestand of map. Typ meerdere woorden om verder te verfijnen.
+- **Zoeken op plaats:** typ "hulst" of "hulst mei 2026". Onder de resultaten op naam staat dan "Gemaakt in Hulst", met de mappen waar beelden van die plaats in zitten. Dat werkt voor bestanden met GPS (iPhone, DJI-foto's, dronevideo's met een .SRT ernaast), nadat de schijf één keer ingelezen is met de Mac-app.
+- **Zoeken op toestel:** typ "drone", "mavic 3", "dji o4", "o3", "fpv", "osmo", "iphone" of "canon", ook samen met een plaats of datum ("drone hulst", "mavic mei 2026"). Geëxporteerde video's hebben die gegevens meestal niet meer.
+- **Verkleinen:** met de keuzes boven de resultaten (jaar, foto of video, toestel, plaats, schijf). "Wissen" zet alles terug.
 - **Suggesties:** vanaf 5 letters zie je boven de resultaten hoogstens drie projecten of schijven die je wellicht bedoelt. Past er niets, dan zie je niets.
 - **Zoeken op datum:** typ gewoon "vestrock augustus", "16 aug 2025", "gisteren", "vorige week", "zomer 2025", "mei tot juli" of "video's van juni". Boven de resultaten zie je welke periode Free Space begrepen heeft; daar kies je ook een ander jaar of **Alleen op naam zoeken**.
 - **Bladeren** in kolommen. Sleep de lijn tussen twee kolommen om ze breder te maken. Dubbelklik op de lijn om ze passend te maken.

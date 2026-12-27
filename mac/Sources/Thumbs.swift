@@ -10,9 +10,12 @@ import QuickLookThumbnailing
 /// Draait rustig op de achtergrond, los van het indexeren.
 final class ThumbJobs {
     static let shared = ThumbJobs()
-    private let queue = DispatchQueue(label: "miniaturen", qos: .utility)
+    let queue = DispatchQueue(label: "miniaturen", qos: .utility)
     /// naam -> (bezig, procent). Alleen op de hoofdthread lezen/schrijven.
     private(set) var running: [String: Int] = [:]
+    /// "Toestel en plaats lezen (T9): 1.200 van 5.000". Alleen op de hoofdthread.
+    private(set) var placeStatus = ""
+    func setPlaces(_ s: String) { DispatchQueue.main.async { self.placeStatus = s; self.changed() } }
     private var waiting: Set<String> = []
     private var stopRequested: Set<String> = []
     private let lock = NSLock()
@@ -79,7 +82,7 @@ final class ThumbJobs {
     // MARK: het werk
 
     /// Waar de miniaturen heen gaan: Home Assistant (als bereikbaar) en de kopie op deze Mac (als die draait).
-    private func targets(for name: String) -> (check: URL?, upload: [URL]) {
+    func targets(for name: String) -> (check: URL?, upload: [URL]) {
         let store = CatalogStore.shared
         var cat: Catalog? = nil
         if let id = Prefs.disk(name)?.catalogID { cat = store.catalogs.first { $0.id == id } }

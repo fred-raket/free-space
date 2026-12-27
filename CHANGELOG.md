@@ -1,6 +1,6 @@
 # Wat er veranderd is
 
-## Volgende versie
+## 1.3.0
 
 - **Selecteren lukt weer altijd in de Mac-app.** Soms leek er niets te selecteren op een kaart, of koos je een andere map dan je aanklikte.
   - **Waarom:** ververste de lijst (kaart inlezen, beeldjes, sterren) terwijl je zijwaarts veegde, dan toonde macOS de kolommen op een andere plaats dan waar je kliks landden. Nu blijft de lijst bij het verversen staan waar je was.
@@ -14,6 +14,14 @@
   - De andere woorden mogen nu ook in de map staan: "vestrock augustus" vindt dus ook de beelden in het project. Een map die zelf "augustus" heet, vind je nog altijd.
   - Het gaat om de datum van het bestand. Er moet niets opnieuw ingelezen worden.
   - **Waarom:** gevraagd door Fred. Je weet vaker nog wanneer je iets filmde dan hoe het bestand heet.
+
+- **Zoeken op plaats.** Typ "hulst" en je vindt ook de foto's en video's die daar gemaakt zijn, volgens de GPS in het bestand of in de .SRT naast een dronevideo. Mappen en projecten met die naam staan altijd eerst. Een dorp vind je ook onder zijn gemeente (Clinge onder Hulst). De plaatsenlijst zit in de app, er gaat niets naar internet. De plaatsen worden gelezen als een schijf ingelezen wordt met de Mac-app, dus elke schijf moet één keer opnieuw aangesloten worden. Staat je catalogus op Home Assistant, werk dan ook de add-on bij.
+
+- **Je ziet wat Free Space doet.** Bij "Mac nu bijwerken" en bij het inlezen van een schijf staat onderaan in het venster hoe ver het is, en wanneer het klaar is. Voordien stond dat enkel in het menu bovenaan je scherm.
+
+- **Zoeken op drone of camera.** Free Space leest bij het inlezen met welk toestel iets gemaakt is. Typ "drone", "mavic", "dji o4", "fpv", "iphone" of "drone hulst", en onder de resultaten op naam zie je de beelden van dat toestel. In het detailvenster staan toestel en plaats.
+
+- **Resultaten verkleinen.** Boven de zoekresultaten kies je een jaar, foto's of video's, een toestel, een plaats of een schijf.
 
 - **Rustige suggesties bij het zoeken.** Vanaf 5 letters toont Free Space boven de resultaten hoogstens drie projecten of schijven die je wellicht bedoelt. Past er niets, dan zie je niets, en er klapt nooit een lijst open.
 

@@ -316,7 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Free Space openen", action: #selector(showWindow), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Waar past een project?", action: #selector(whereFits), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        for st in [jobs.cardStatus, Offload.shared.status] where !st.isEmpty {
+        for st in [jobs.cardStatus, Offload.shared.status, ThumbJobs.shared.placeStatus] where !st.isEmpty {
             let it = NSMenuItem(title: st, action: nil, keyEquivalent: "")
             it.isEnabled = false
             menu.addItem(it)

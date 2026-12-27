@@ -10,12 +10,15 @@ import gzip
 import base64
 import hashlib
 import datetime
+import functools
 import json
 import uuid
 import os
+import re
 import sys
 import threading
 import time
+import unicodedata
 import webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import urllib.parse
@@ -25,7 +28,7 @@ from urllib.parse import urlparse, parse_qs
 
 import catalog
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 PORT = int(os.environ.get("PORT", "8099"))
 # Kopie op een Mac (Mac-app): alleen lezen, alleen bereikbaar op die Mac zelf.
 READONLY = os.environ.get("CATALOG_READONLY") == "1"
@@ -320,10 +323,16 @@ def file_detail(entry_id):
             "WHERE e.name_lc=? AND e.size=? AND e.disk_id!=? LIMIT 20",
             (r["name"].lower(), r["size"], r["disk_id"])).fetchall()
         d["also_on"] = [dict(x) for x in rows]
+        g = con.execute("SELECT p.name, p.muni, c.raw FROM file_gps g LEFT JOIN places p ON p.id=g.place "
+                        "LEFT JOIN cams c ON c.id=g.cam WHERE g.name_lc=? AND g.size=?", (r["name"].lower(), r["size"])).fetchone()
+        if g and g["name"]:
+            d["place"] = place_title(g)
+        if g and g["raw"]:
+            d["cam"] = cam_info(g["raw"])[0]
     return d
 
 
-def search(q, kind, disk_id, limit=300):
+def search(q, kind, disk_id, limit=300, t0=None, t1=None):
     terms = [t for t in q.lower().split() if t]
     where, args = [], []
     long_terms = [t for t in terms if len(t) >= 3] if catalog.HAS_FTS else []
@@ -346,6 +355,9 @@ def search(q, kind, disk_id, limit=300):
     if disk_id:
         where.append("e.disk_id=?")
         args.append(int(disk_id))
+    if t0 is not None:
+        where.append("e.mtime>=? AND e.mtime<?")
+        args += [t0, t1]
     where.append("e.parent_id IS NOT NULL")
     sql = (f"SELECT e.id,e.disk_id,e.parent_id,e.name,e.path,e.is_dir,e.size,e.mtime,e.ext,e.child_count,"
            f"e.duration,e.width,e.height,e.codec,e.fps, d.name AS disk_name "
@@ -414,6 +426,203 @@ def search_dated(q, kind, disk_id, t0, t1, rest, limit=300):
         total -= sum(1 for r in rows if r["id"] in seen)
         add(rows, limit - len(out))
     return {"results": out, "total": min(total, 2000), "more": total > 2000, "dated": True}
+
+
+def place_norm(s):
+    """Plaatsnaam zoals we ze vergelijken: kleine letters, zonder accenten, leestekens worden een spatie."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(s).lower()) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[^\W_]+", s))
+
+
+def save_gps(items, places, cams):
+    """[[naam, grootte, breedte, lengte, nummer in places, nummer in cams], ...].
+    Elke plaats en elk toestel staat één keer in de catalogus."""
+    with catalog._db_lock:
+        ids = []
+        for p in places:
+            k = f"{p['cc']}|{p['name']}|{float(p['lat']):.3f}|{float(p['lon']):.3f}"
+            names = "|" + "|".join(dict.fromkeys(n for n in map(place_norm, p["names"]) if n)) + "|"
+            con.execute("INSERT INTO places(k,name,muni,cc,lat,lon,names) VALUES (?,?,?,?,?,?,?) "
+                        "ON CONFLICT(k) DO UPDATE SET muni=excluded.muni, names=excluded.names",
+                        (k, p["name"], p.get("muni") or "", p["cc"], p["lat"], p["lon"], names))
+            ids.append(con.execute("SELECT id FROM places WHERE k=?", (k,)).fetchone()[0])
+        cid = []
+        for c in cams:
+            con.execute("INSERT OR IGNORE INTO cams(raw) VALUES (?)", (str(c)[:80],))
+            cid.append(con.execute("SELECT id FROM cams WHERE raw=?", (str(c)[:80],)).fetchone()[0])
+        con.executemany("INSERT OR REPLACE INTO file_gps(name_lc,size,lat,lon,place,cam,v) VALUES (?,?,?,?,?,?,2)",
+                        [(str(n).lower(), int(sz), a, o, None if p is None else ids[p], None if c is None else cid[c])
+                         for n, sz, a, o, p, c in items])
+        con.commit()
+
+
+def place_title(r):
+    return r["name"] if not r["muni"] or r["muni"] == r["name"] else f"{r['name']} ({r['muni']})"
+
+
+# Codes van DJI-camera's die hun naam niet zelf in het bestand schrijven
+DJI_CODES = {"FC220": "Mavic Pro", "FC7203": "Mavic Mini", "FC3170": "Mavic Air 2", "FC3411": "Air 2S", "FC3582": "Mini 3 Pro",
+             "FC8482": "Mini 4 Pro", "FC8282": "Air 3", "FC8284": "Air 3", "FC8383": "O3", "FC8885": "O4 Pro", "FC4382": "Mavic 3 Pro",
+             "FC4370": "Mavic 3 Pro", "L2D-20C": "Mavic 3", "AC004": "Osmo Action 5 Pro", "OQ001": "Osmo 360", "O4P": "O4 Pro"}
+
+
+@functools.lru_cache(maxsize=2000)
+def cam_info(raw):
+    """Wat de camera schrijft ("DJI Mavic3Pro") > (naam, soort, alle woorden waarop je kan zoeken)."""
+    name = raw.strip()
+    up = name.upper()
+    code = next((v for k, v in DJI_CODES.items() if re.search(r"(^|[^A-Z0-9])" + k + r"($|[^A-Z0-9])", up)), None)
+    dji = up.startswith(("DJI", "OSMO")) or code is not None
+    if dji:
+        m = code or re.sub(r"^DJI\s*", "", name)
+        m = re.sub(r"(?<=[a-z])(?=[A-Z0-9])|(?<=\d)(?=[A-Z][a-z])", " ", m).strip()      # Mavic3Pro > Mavic 3 Pro
+        name = "DJI " + m
+    low = name.lower()
+    kind = "camera"
+    if dji:
+        kind = "actie" if re.search(r"osmo|action|pocket", low) else \
+            "drone" if re.search(r"mavic|mini|air|avata|neo|flip|spark|phantom|inspire|fpv|\bo[34]\b|\bfc\d", low) else "camera"
+    elif "gopro" in low or "insta360" in low:
+        kind = "actie"
+    elif re.search(r"iphone|ipad|pixel|galaxy|sm-", low):
+        kind = "gsm"
+    w = place_norm(name).split()
+    names = set()
+    for a in range(len(w)):
+        for b in range(a + 1, len(w) + 1):
+            t = w[a:b]
+            if len(" ".join(t)) > 1 and re.search(r"[a-z]", " ".join(t)) and t not in (["pro"], ["eos"]):
+                names |= {" ".join(t), "".join(t)}
+    if kind == "drone":
+        names |= {"drone", "drones"}
+        o = re.search(r"\bo([34])\b", low)
+        if o:
+            names |= {f"dji 0{o[1]}", f"o{o[1]} air unit"}
+        if o or re.search(r"avata|neo|fpv", low):
+            names.add("fpv")
+    if kind == "gsm":
+        names |= {"gsm", "telefoon"}
+    return name, kind, frozenset(names)
+
+
+def find_phrase(words, rows, least):
+    """Zoekt de langste naam die in de getypte woorden staat. rows = [(id, namen)]. Geeft (woorden, ids)."""
+    best, ids = [], []
+    for i, names in rows:
+        hit = []
+        for n in names:
+            w = n.split()
+            if len(n) >= least and (len(w), len(n)) > (len(hit), len(" ".join(hit))) and \
+                    any(words[k:k + len(w)] == w for k in range(len(words) - len(w) + 1)):
+                hit = w
+        if hit and (len(hit), len(" ".join(hit))) > (len(best), len(" ".join(best))):
+            best, ids = hit, [i]
+        elif hit and hit == best:
+            ids.append(i)
+    return best, ids
+
+
+def _without(words, part):
+    i = next(i for i in range(len(words)) if words[i:i + len(part)] == part)
+    return words[:i] + words[i + len(part):]
+
+
+def place_key(r):
+    return f"{r['muni'] or r['name']}|{r['cc']}"
+
+
+def search_media(q, t0=None, t1=None, cam="", place="", kind="", disk_id=None, limit=300):
+    """Zoeken op plaats en toestel ("hulst drone", "mavic 3", "dji o4").
+    Zonder filter: de mappen met die beelden, voor onder de gewone resultaten; wat je al op naam vindt laten we weg.
+    Met een filter (cam of place): de bestanden zelf. Een woord telt ook als het in het pad staat."""
+    camrows = [(r["id"],) + cam_info(r["raw"]) for r in con.execute("SELECT id,raw FROM cams")]
+    placerows = con.execute("SELECT id,name,muni,cc,names FROM places").fetchall()
+    words = place_norm(q).split()
+    cw, cids = find_phrase(words, [(c[0], c[3]) for c in camrows], 2)
+    rest = _without(words, cw) if cw else words
+    pw, pids = find_phrase(rest, [(r["id"], r["names"].strip("|").split("|")) for r in placerows], 3)
+    rest = _without(rest, pw) if pw else rest
+    files = bool(cam or place)
+    none = {"place": None, "cam": None, "total": 0, "folders": [], "results": []}
+    if not (files or cw or pw):
+        return none
+    where, args = "e.is_dir=0", []
+
+    def only(col, ids):
+        nonlocal where
+        where += f" AND g.{col} IN ({','.join('?' * len(ids))})"
+        args.extend(ids)
+
+    if cam:
+        only("cam", [c[0] for c in camrows if cam in (c[1], "soort:" + c[2])])
+    if place:
+        only("place", [r["id"] for r in placerows if place_key(r) == place])
+    for col, part, ids in (("cam", cw, cids), ("place", pw, pids)):
+        if part and not files and not (cw and pw):
+            only(col, ids)
+        elif part:
+            where += f" AND (g.{col} IN ({','.join('?' * len(ids))}) OR e.path LIKE ? ESCAPE '\\')"
+            args += ids + [_like(" ".join(part))]
+    for w in rest:
+        where += " AND e.path LIKE ? ESCAPE '\\'"
+        args.append(_like(w))
+    if t0 is not None:
+        where += " AND +e.mtime>=? AND +e.mtime<?"
+        args += [t0, t1]
+    exts = {"video": catalog.VIDEO_EXT, "image": catalog.IMAGE_EXT}.get(kind)
+    if exts:
+        where += f" AND e.ext IN ({','.join('?' * len(exts))})"
+        args += sorted(exts)
+    if disk_id:
+        where += " AND +e.disk_id=?"
+        args.append(int(disk_id))
+    # CROSS JOIN en de plus bij disk_id en mtime: altijd vertrekken van de beelden met gegevens en opzoeken op naam en grootte.
+    # Anders kiest SQLite de index op schijf of datum, en dat duurt tot een halve minuut.
+    src = f"FROM file_gps g CROSS JOIN entries e ON e.name_lc=g.name_lc AND e.size=g.size WHERE {where}"
+    if files:
+        rows = con.execute("SELECT e.id,e.disk_id,e.parent_id,e.name,e.path,e.is_dir,e.size,e.mtime,e.ext,e.child_count,e.duration,"
+                           "e.width,e.height,e.codec,e.fps,(SELECT name FROM disks d WHERE d.id=e.disk_id) AS disk_name "
+                           f"{src} ORDER BY e.mtime DESC LIMIT ?", args + [limit]).fetchall()
+        total = con.execute(f"SELECT COUNT(*) {src}", args).fetchone()[0]
+        return {"results": [entry_dict(r) for r in rows], "total": total, "more": total > limit}
+    # mappen waar al die woorden in het pad staan, vind je al op naam
+    src += " AND NOT (" + " AND ".join("e.path LIKE ? ESCAPE '\\'" for p in (cw, pw) if p) + ")"
+    args += [_like(" ".join(p)) for p in (cw, pw) if p]
+    rows = con.execute("SELECT e.parent_id, COUNT(*) n, MIN(e.mtime) t0, MAX(e.mtime) t1, MIN(g.place) place, MIN(g.cam) cam, "
+                       f"COUNT(DISTINCT g.cam) ncam {src} GROUP BY e.parent_id ORDER BY t1 DESC", args).fetchall()
+    titles = {r["id"]: place_title(r) for r in placerows}
+    cams = {c[0]: c[1] for c in camrows}
+    out = []
+    for r in rows[:50]:
+        e = con.execute("SELECT e.id,e.disk_id,e.parent_id,e.name,e.path,e.is_dir,e.size,e.ext,d.name AS disk_name "
+                        "FROM entries e JOIN disks d ON d.id=e.disk_id WHERE e.id=?", (r["parent_id"],)).fetchone()
+        if e:
+            out.append(dict(entry_dict(e), n=r["n"], t0=r["t0"], t1=r["t1"], place=titles.get(r["place"], ""),
+                            cam=cams.get(r["cam"], "") + (" en andere" if r["ncam"] > 1 else "")))
+    pname = cname = None
+    if pw:
+        word = " ".join(pw)
+        pname = next((x for r in placerows if r["id"] in pids for x in (r["muni"], r["name"]) if place_norm(x) == word), word.title())
+    if cw:
+        word = " ".join(cw)
+        full = {cams[i] for i in cids}
+        cname = "een drone" if word in ("drone", "drones") else "een gsm" if word in ("gsm", "telefoon") else \
+            full.pop() if len(full) == 1 else word.upper() if len(word) < 4 else word.title()
+    return {"place": pname, "cam": cname, "total": sum(r["n"] for r in rows), "more": len(rows) > 50, "folders": out}
+
+
+def search_options():
+    """Waaruit je kan kiezen om de resultaten te verkleinen: toestellen, plaatsen (per gemeente) en jaren."""
+    cams, kinds, places = {}, {}, {}
+    for r in con.execute("SELECT c.raw, COUNT(*) n FROM file_gps g JOIN cams c ON c.id=g.cam GROUP BY c.id"):
+        name, kind, _ = cam_info(r["raw"])
+        cams[name] = cams.get(name, 0) + r["n"]
+        kinds[kind] = kinds.get(kind, 0) + r["n"]
+    for r in con.execute("SELECT p.name, p.muni, p.cc, COUNT(*) n FROM file_gps g JOIN places p ON p.id=g.place GROUP BY p.id"):
+        places[place_key(r)] = places.get(place_key(r), 0) + r["n"]
+    years = [r[0] for r in con.execute("SELECT DISTINCT substr(pdate,1,4) y FROM projects WHERE present=1 AND pdate IS NOT NULL ORDER BY y DESC")]
+    return {"cams": sorted(cams, key=str.lower), "drones": kinds.get("drone", 0),
+            "places": [{"v": k, "name": k.split("|")[0]} for k in sorted(places, key=str.lower)], "years": years}
 
 
 def wipe_check(disk_id):
@@ -887,8 +1096,18 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError
                 except ValueError:
                     return self.send_json({"error": "Ongeldige periode"}, 400)
+                if q.get("strict"):         # het jaar uit de filterbalk: gewoon op naam zoeken, maar enkel in dat jaar
+                    return self.send_json(dict(search(q.get("rest", ""), q.get("kind", ""), q.get("disk"), 300, t0, t1), dated=True))
                 return self.send_json(search_dated(q.get("q", ""), q.get("kind", ""), q.get("disk"), t0, t1, q.get("rest", "")))
             return self.send_json(search(q.get("q", ""), q.get("kind", ""), q.get("disk")))
+        if p == "/api/search_media":
+            try:
+                t = (float(q["from"]), float(q["to"])) if q.get("from") and q.get("to") else (None, None)
+            except ValueError:
+                return self.send_json({"error": "Ongeldige periode"}, 400)
+            return self.send_json(search_media(q.get("q", ""), *t, q.get("cam", ""), q.get("place", ""), q.get("kind", ""), q.get("disk")))
+        if p == "/api/search_options":
+            return self.send_json(search_options())
         if p == "/api/wipecheck":
             return self.send_json(wipe_check(int(q["disk"])))
         if p == "/api/folders_status":
@@ -1035,7 +1254,7 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             return self.proxy("POST", self.rfile.read(n))
         # Op de kopie van een Mac mag alleen een kaart toegevoegd worden (en hun beeldjes); de rest is alleen lezen.
-        ro_ok = ("/api/card_check", "/api/ratings", "/api/thumbs_have", "/api/thumb_upload", "/api/upload_chunk", "/api/upload_finish",
+        ro_ok = ("/api/gps", "/api/gps_have", "/api/card_check", "/api/ratings", "/api/thumbs_have", "/api/thumb_upload", "/api/upload_chunk", "/api/upload_finish",
                  "/api/upload_start")
         if LOCAL:
             ro_ok = ro_ok + ("/api/check", "/api/set_disk", "/api/set_capacity", "/api/delete_disk", "/api/project_forget",
@@ -1133,6 +1352,17 @@ class Handler(BaseHTTPRequestHandler):
                 con.commit()
             GEN["n"] += 1
             return self.send_json({"ok": True, "n": len(rows)})
+        if u.path == "/api/gps_have":
+            have = []
+            for k in body.get("keys") or []:
+                n, _, sz = str(k).rpartition("|")
+                if con.execute("SELECT 1 FROM file_gps WHERE name_lc=? AND size=? AND v>=2", (n, int(sz))).fetchone():
+                    have.append(k)
+            return self.send_json({"have": have, "v": 2})
+        if u.path == "/api/gps":
+            save_gps(body.get("items") or [], body.get("places") or [], body.get("cams") or [])
+            GEN["n"] += 1
+            return self.send_json({"ok": True})
         if u.path == "/api/presence":
             mac = (body.get("mac") or "?")[:80]
             now = time.time()

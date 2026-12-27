@@ -145,6 +145,14 @@ label.bkon input{accent-color:var(--accent);margin:0}
 .cpring{border:none;background:transparent;color:var(--accent);cursor:pointer;padding:1px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
 .cpring:hover{background:var(--panel2)}
 .cpring.ok{color:var(--ok)} .cpring.bad{color:var(--warn)}
+#jobpill{position:fixed;left:50%;bottom:46px;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:60;max-width:min(620px,86vw);
+  display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:10px;background:var(--panel2);border:1px solid var(--accent);color:var(--text);
+  box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:13px;transition:opacity .2s,transform .2s}
+#jobpill.on{opacity:1;transform:translate(-50%,0)}
+#jobpill i{flex:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:draai .8s linear infinite}
+#jobpill.klaar i{animation:none;border-color:var(--accent);background:var(--accent)}
+@keyframes draai{to{transform:rotate(360deg)}}
+#ftBack{color:var(--accent);white-space:nowrap;flex:none}
 #ftCopy button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
 #ftCopy button:hover{text-decoration:underline}
 .disk .ej{border:none;background:transparent;color:var(--muted);cursor:pointer;padding:2px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
@@ -168,6 +176,12 @@ tr.r.sel td{background:var(--accent-d)}
 .res-s{margin-top:7px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .res-s button{font:inherit;cursor:pointer}
 .res-s button:hover{color:var(--accent)}
+.res-d a[data-pl]{margin-left:0}
+.flt{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+.flt select{font:inherit;width:auto;height:26px;margin:0;color:var(--muted);background-color:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:0 20px 0 7px;max-width:150px;background-position:right 5px center}
+.flt select.on{color:var(--text);border-color:var(--accent)}
+.flt a{color:var(--accent);margin-left:4px}
+.res-p{border-top:1px solid var(--line);margin-top:10px}
 .res-d{margin-top:4px;font-size:12.5px}
 .res-d b{color:var(--text)}
 .res-d a{color:var(--accent);margin-left:12px}
@@ -566,7 +580,8 @@ html.lightbg .modal-bg{background:#0005}
 
   <section class="inspector"><button class="mback" id="mbackDetail" style="padding-left:0">‹ Terug</button><div id="insp"></div></section>
 
-  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
+  <div id="jobpill" role="status"><i></i><span></span></div>
+  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><span id="ftBack"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
 </div>
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
@@ -784,6 +799,21 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-copy]');
   if(b){ e.stopPropagation(); e.preventDefault(); appPost({cmd: 'showCopy', id: +b.dataset.copy}); }
 }, true);
+// Wat de Mac-app aan het doen is: inlezen in een melding onderaan, toestel en plaats lezen rustig in de voettekst.
+let saidId = 0, saidT = 0;
+window.jobState = () => {
+  const j = window.__scJob || {}, p = $('#jobpill');
+  $('#ftBack').textContent = j.back || '';
+  if(j.sid && j.sid !== saidId){
+    saidId = j.sid;
+    clearTimeout(saidT);
+    saidT = setTimeout(() => { saidT = 0; jobState(); }, 7000);
+  }
+  const text = j.job || (saidT ? j.said : '');
+  p.classList.toggle('on', !!text);
+  p.classList.toggle('klaar', !j.job);
+  if(text) p.querySelector('span').textContent = text;
+};
 function ejectBtn(d){
   return inMacApp() && d.kind !== 'intern' && diskOn(d) ? `<button class="ej" data-ej="${esc(mountName(d))}" title="${esc(d.name)} uitwerpen">${EJECT}</button>` : '';
 }
@@ -2036,6 +2066,7 @@ async function inspect(id){
       <dt>Map</dt><dd style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${esc(e.path.split('/').slice(0,-1).join('/') || '/')}</dd>
       <dt>Grootte</dt><dd>${fmtBytes(e.size)}${e.is_dir?` · ${num(e.desc_files)} bestanden`:''}</dd>
       <dt>Gewijzigd</dt><dd>${fmtDateTime(e.mtime)}</dd>
+      ${e.cam ? `<dt>Toestel</dt><dd>${esc(e.cam)}</dd>` : ''}${e.place ? `<dt>Plaats</dt><dd>${esc(e.place)}</dd>` : ''}
       ${isVid && (e.duration || e.width) ? `<dt>Duur</dt><dd>${fmtDur(e.duration)}</dd><dt>Resolutie</dt><dd>${e.width?e.width+' × '+e.height:'–'}</dd>
       <dt>Codec</dt><dd>${esc(e.codec||'–')}</dd><dt>Framerate</dt><dd>${e.fps?e.fps+' fps':'–'}</dd>` : ''}
     </dl>${$('#v-search').classList.contains('on') || isMobile() ? `<button class="btn wide" onclick="reveal(${e.id})">Toon in map</button>` : ''}
@@ -2821,31 +2852,64 @@ async function suggest(text, dq){
     .sort((a, b) => (b.pdate || '').localeCompare(a.pdate || '')).map(p => ({project: p.name_lc, name: p.name}));
   return disks.concat(projects).slice(0, SUGGEST_MAX);
 }
+// Resultaten verkleinen: jaar, soort, toestel, plaats en schijf. Toestel en plaats enkel als de catalogus er kent.
+let optCache = null, optTime = 0;
+async function searchOptions(){
+  if(!optCache || Date.now() - optTime > 60000){
+    const o = await api('/api/search_options').catch(() => null);
+    optCache = o && Array.isArray(o.cams) ? o : {cams: [], places: [], years: []};
+    optTime = Date.now();
+  }
+  return optCache;
+}
+function filterBar(o, f){
+  const sel = (key, all, list) => list.length ? `<select data-f="${key}" class="${f[key] ? 'on' : ''}" title="${all}"><option value="">${all}</option>${
+    list.map(([v, n]) => `<option value="${esc(v)}" ${String(f[key] || '') === String(v) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '';
+  return `<div class="flt">${sel('year', 'Alle jaren', o.years.map(y => [y, y]))}${sel('kind', "Alle soorten", [['image', "Foto's"], ['video', "Video's"]])}${
+    sel('cam', 'Alle toestellen', (o.drones ? [['soort:drone', 'Alle drones']] : []).concat(o.cams.map(c => [c, c])))}${
+    sel('place', 'Alle plaatsen', o.places.map(p => [p.v, p.name]))}${sel('disk', 'Alle schijven', (S.disks || []).filter(d => d.id > 0).map(d => [d.id, d.name]))}${
+    Object.values(f).some(Boolean) ? '<a href="#">Wissen</a>' : ''}</div>`;
+}
 let searchT, searchSeq = 0;
 $('#q').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(doSearch, 180); });
 $('#q').addEventListener('keydown', e => { if(e.key === 'Escape'){ $('#q').value = ''; doSearch(); }});
 
 async function doSearch(){
   const q = $('#q').value.trim();
-  if(!q){ searchSeq++; show(S.view); if(S.view === 'browse' && !S.disk) welcome(); else setM('main'); return; }
-  const seq = ++searchSeq, dq = S.nameOnly === q ? null : dateQuery(q);
-  let r = null;
-  if(dq) r = await api(`/api/search?q=${encodeURIComponent(q)}&from=${dq.from}&to=${dq.to}&rest=${encodeURIComponent(dq.rest)}${dq.kind ? '&kind=' + dq.kind : ''}`);
-  const dated = !!(r && r.dated);                 // een oudere server kent de periode niet en zoekt enkel op naam
-  if(!r || (dq && !dated)) r = await api(`/api/search?q=${encodeURIComponent(q)}`);
+  if(!q){ searchSeq++; S.flt = {}; show(S.view); if(S.view === 'browse' && !S.disk) welcome(); else setM('main'); return; }
+  const seq = ++searchSeq, flt = S.flt || (S.flt = {}), filtered = Object.values(flt).some(Boolean);
+  let dq = S.nameOnly === q ? null : dateQuery(q);
+  // "augustus" zonder jaar = de laatste; de twee jaren ervoor met één klik
+  const withYear = y => dq.all.slice(0, dq.at + dq.n).join(' ').replace(/^(.*?\d{1,2})([-/])(\d{1,2})$/, (m, a, s, b) => m + s + y) + (/\d[-/]\d/.test(dq.words) ? '' : ' ' + y) + (dq.at + dq.n < dq.all.length ? ' ' + dq.all.slice(dq.at + dq.n).join(' ') : '');
+  if(flt.year && dq && dq.guess) dq = dateQuery(withYear(flt.year)) || dq;
+  const y0 = flt.year && !(dq && dq.text.includes(flt.year)) ? +flt.year : 0;           // jaar uit de filter, niet uit de tekst
+  const t = y0 ? {from: new Date(y0, 0, 1) / 1000, to: new Date(y0 + 1, 0, 1) / 1000, rest: dq ? dq.rest : q} : dq;
+  const kind = flt.kind || (dq && dq.kind) || '';
+  const url = (path, o) => path + '?' + Object.entries(o).filter(([, v]) => v || v === 0).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+  const base = {kind, disk: flt.disk, from: t && t.from, to: t && t.to};
+  let r = null, media = false;
+  if(flt.cam || flt.place){ r = await api(url('/api/search_media', {...base, q: t ? t.rest : q, cam: flt.cam, place: flt.place})).catch(() => null); media = !!(r && r.results); }
+  if(!media) r = t ? await api(url('/api/search', {...base, q, rest: t.rest || '', strict: y0 ? 1 : ''})) : null;
+  const dated = !!(dq && r && (r.dated || media));      // een oudere server kent de periode niet en zoekt enkel op naam
+  if(!r || (t && !media && !r.dated)) r = await api(url('/api/search', {q, kind: flt.kind, disk: flt.disk}));
   if(seq !== searchSeq || !r || !r.results) return;         // intussen verder getypt
   const hidden = new Set(((await api('/api/disks')) || []).filter(d => otherMac(d)).map(d => d.name));
   if(hidden.size){ const n0 = r.results.length; r.results = r.results.filter(e => !hidden.has(e.disk_name)); r.total -= n0 - r.results.length; }
-  const sug = await suggest(dated ? dq.rest : q, dated ? dq : null);
+  // Beelden van die plaats of dat toestel: in een groep onder de resultaten, want mappen met de naam gaan voor
+  let pl = null;
+  if(!media && q.length >= 2) pl = await api(url('/api/search_media', {...base, q: t ? t.rest : q})).catch(() => null);
+  if(pl && pl.folders){ pl.folders = pl.folders.filter(e => !hidden.has(e.disk_name)); if(!pl.folders.length) pl = null; } else pl = null;
+  const made = pl && 'gemaakt' + (pl.place ? ' in ' + pl.place : '') + (pl.cam ? ' met ' + pl.cam : '');
+  const sug = filtered ? [] : await suggest(dated ? dq.rest : q, dated ? dq : null);
+  const opt = await searchOptions();
   if(seq !== searchSeq) return;
-  // "augustus" zonder jaar = de laatste; de twee jaren ervoor met één klik
-  const withYear = y => dq.all.slice(0, dq.at + dq.n).join(' ').replace(/^(.*?\d{1,2})([-/])(\d{1,2})$/, (m, a, s, b) => m + s + y) + (/\d[-/]\d/.test(dq.words) ? '' : ' ' + y) + (dq.at + dq.n < dq.all.length ? ' ' + dq.all.slice(dq.at + dq.n).join(' ') : '');
   const what = dated ? `<div class="res-d">Periode: <b>${esc(dq.text)}</b>${dq.kind ? (dq.kind === 'image' ? ", alleen foto's" : ", alleen video's") : ''}${dq.rest ? `, met “${esc(dq.rest)}”` : ''}${
     dq.guess ? [1, 2].map(k => `<a href="#" data-q="${esc(withYear(dq.guess - k))}">${dq.guess - k}</a>`).join('') : ''}<a href="#" data-name="1">Alleen op naam zoeken</a></div>` : '';
   show('search');
   setM('main');
   const el = $('#results');
-  el.innerHTML = `<div class="res-h">${num(r.total)} resultaten${r.total>r.results.length?` (eerste ${r.results.length} getoond)`:''} voor “<b style="color:var(--text)">${esc(q)}</b>”${what}${
+  el.innerHTML = `<div class="res-h">${num(r.total)} resultaten${r.total>r.results.length?` (eerste ${r.results.length} getoond)`:''} voor “<b style="color:var(--text)">${esc(q)}</b>”${what}${filterBar(opt, flt)}${
+      pl && r.results.length > 8 ? `<div class="res-d"><a href="#" data-pl="1">Ook ${num(pl.total)} foto's en video's ${esc(made)}</a></div>` : ''}${
       sug.length ? `<div class="res-s">Bedoel je ${sug.map((s, i) => `<button class="disktag" data-s="${i}" title="${s.disk != null ? 'Schijf openen' : 'Project tonen'}">${esc(s.name)}</button>`).join('')}</div>` : ''}</div>
     <table><thead><tr><th style="width:30%">Naam</th><th>Schijf</th><th>Project</th><th>Map</th><th>Grootte</th><th>Datum</th></tr></thead><tbody>${
       r.results.map(e => { const pr = projectOf(e); return `<tr class="r" data-id="${e.id}"><td><span style="display:inline-flex;gap:8px;align-items:center">${ICONS[e.kind]} ${esc(e.name)}</span></td>
@@ -2854,9 +2918,17 @@ async function doSearch(){
       <td class="pathcell" title="${esc(e.path)}">${esc(e.path.split('/').slice(0,-1).join('/')||'/')}</td>
       <td>${fmtBytes(e.size)}</td><td>${fmtDate(e.mtime)}</td></tr>`; }).join('')
     }</tbody></table>
-    ${r.results.length?`<div style="padding:12px 14px;color:var(--dim)">${isMobile() ? 'Tik voor details' : 'Klik om details te zien · dubbelklik of Enter om de map te openen'}</div>`:'<div class="empty">Niets gevonden.</div>'}`;
+    ${r.results.length?`<div style="padding:12px 14px;color:var(--dim)">${isMobile() ? 'Tik voor details' : 'Klik om details te zien · dubbelklik of Enter om de map te openen'}</div>`:pl ? '' : '<div class="empty">Niets gevonden.</div>'}
+    ${pl ? `<div class="res-h res-p"><b style="color:var(--text)">${esc(made[0].toUpperCase() + made.slice(1))}</b> · ${num(pl.total)} foto's en video's, volgens de bestanden zelf</div>
+    <table><thead><tr><th style="width:30%">Map</th><th>Schijf</th><th>Project</th><th>Plaats</th><th>Toestel</th><th>Aantal</th><th>Datum</th></tr></thead><tbody>${
+      pl.folders.map(e => { const pr = projectOf(e); return `<tr class="r" data-id="${e.id}"><td title="${esc(e.path)}"><span style="display:inline-flex;gap:8px;align-items:center">${ICONS.folder} ${esc(e.name || '/')}</span></td>
+      <td><span class="disktag">${esc(e.disk_name)}</span></td>
+      <td>${pr ? `<span class="disktag ptag" data-p="${esc(pr)}" title="${esc(pr)}">${esc(pr)}</span>` : ''}</td>
+      <td class="pathcell">${esc(e.place)}</td><td class="pathcell">${esc(e.cam)}</td><td>${num(e.n)}</td><td>${fmtDate(e.t1)}</td></tr>`; }).join('')}</tbody></table>` : ''}`;
   el.querySelectorAll('.res-s button').forEach(b => b.onclick = () => { const s = sug[+b.dataset.s]; if(s.disk != null) openDisk(s.disk); else { projectInspector(s.project); if(isMobile()) setM('detail'); } });
-  el.querySelectorAll('.res-d a').forEach(a => a.onclick = ev => { ev.preventDefault(); if(a.dataset.name) S.nameOnly = q; else $('#q').value = a.dataset.q; doSearch(); });
+  el.querySelectorAll('.flt select').forEach(x => x.onchange = () => { S.flt[x.dataset.f] = x.value; doSearch(); });
+  el.querySelectorAll('.flt a').forEach(a => a.onclick = ev => { ev.preventDefault(); S.flt = {}; doSearch(); });
+  el.querySelectorAll('.res-d a').forEach(a => a.onclick = ev => { ev.preventDefault(); if(a.dataset.pl) return el.querySelector('.res-p').scrollIntoView({block: 'start'}); if(a.dataset.name) S.nameOnly = q; else $('#q').value = a.dataset.q; doSearch(); });
   el.querySelectorAll('.ptag').forEach(t => t.onclick = ev => { ev.stopPropagation(); projectInspector(t.dataset.p.toLowerCase()); });
   el.querySelectorAll('tr.r').forEach(tr => {
     tr.onclick = async () => { el.querySelectorAll('tr.r').forEach(x=>x.classList.remove('sel')); tr.classList.add('sel'); await inspect(+tr.dataset.id); if(isMobile()) setM('detail'); };

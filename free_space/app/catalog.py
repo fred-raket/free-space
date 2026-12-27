@@ -108,6 +108,16 @@ CREATE INDEX IF NOT EXISTS ix_project_events ON project_events(name_lc);
 CREATE TABLE IF NOT EXISTS ratings(
   name_lc TEXT, size INTEGER, rating INTEGER DEFAULT 0, locked INTEGER DEFAULT 0, PRIMARY KEY(name_lc, size)
 );
+CREATE TABLE IF NOT EXISTS places(
+  id INTEGER PRIMARY KEY, k TEXT UNIQUE, name TEXT, muni TEXT, cc TEXT, lat REAL, lon REAL, names TEXT
+);
+CREATE TABLE IF NOT EXISTS file_gps(
+  name_lc TEXT, size INTEGER, lat REAL, lon REAL, place INTEGER, PRIMARY KEY(name_lc, size)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS cams(
+  id INTEGER PRIMARY KEY, raw TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS ix_gps_place ON file_gps(place) WHERE place IS NOT NULL;
 CREATE TABLE IF NOT EXISTS project_meta(
   name_lc TEXT PRIMARY KEY, keep_until REAL, fav INTEGER DEFAULT 0, tags TEXT DEFAULT '', updated REAL
 );
@@ -157,6 +167,9 @@ def connect():
     _add_column(con, "entries", "elsewhere_size", "INTEGER DEFAULT 0")
     _add_column(con, "disks", "folders", "TEXT")                       # (Intern) gekozen mappen, JSON
     con.executescript(PROJECT_SCHEMA)
+    _add_column(con, "file_gps", "cam", "INTEGER")              # toestel, zie cams
+    _add_column(con, "file_gps", "v", "INTEGER DEFAULT 1")      # 2 = ook het toestel is gelezen
+    con.execute("CREATE INDEX IF NOT EXISTS ix_gps_cam ON file_gps(cam) WHERE cam IS NOT NULL")
     # Indexen voor snelheid
     con.execute("CREATE INDEX IF NOT EXISTS ix_entries_parent ON entries(parent_id)")
     con.execute("CREATE INDEX IF NOT EXISTS ix_entries_disk_path ON entries(disk_id, path)")

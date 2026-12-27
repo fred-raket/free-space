@@ -289,12 +289,14 @@ final class Jobs {
         }
         guard let cat = catalog else { return }
         guard let user = ensureUser(cat) else { return }
+        var fresh: [Entry] = []
         Prefs.setThumbsDone(name, false)       // na een nieuwe indexering kunnen er nieuwe bestanden zijn
         EjectGuard.shared.hold(url) {
             index(label: name, catalog: cat, info: info, user: user, decision: decision, ejectURL: url) {
-                try Indexer.scan(url, progress: { files, bytes, _ in
+                fresh = try Indexer.scan(url, progress: { files, bytes, _ in
                     self.setStatus("\(name): \(Jobs.num(files)) bestanden, \(Jobs.bytes(bytes))")
                 }, cancelled: { self.cancelFlag || EjectGuard.shared.stops(url) })
+                return fresh
             }
         }
         if EjectGuard.shared.stops(url) { return }
@@ -304,6 +306,8 @@ final class Jobs {
                    "Ze staat apart in \(cat.name), met een nummer achter de naam. Tip: geef elke schijf een eigen naam en zet die op een label op de schijf.")
         }
         if !cancelFlag { UserDefaults.standard.set(Date(), forKey: "indexed." + name) }
+        if !fresh.isEmpty && !cancelFlag { say("\(name) is ingelezen: \(Jobs.num(fresh.filter { !$0.isDir }.count)) bestanden") }
+        if !fresh.isEmpty && !cancelFlag { ThumbJobs.shared.readPlaces(url, name: name, entries: fresh) }
         if Prefs.disk(name)?.thumbs == true && !cancelFlag {
             DispatchQueue.main.async { ThumbJobs.shared.start(url, name: name) }
         }
@@ -421,7 +425,11 @@ final class Jobs {
     // MARK: de Mac zelf
 
     func indexMac(manual: Bool, fromMenu: Bool = false) {
-        if queued.contains("#mac") { return }
+        if queued.contains("#mac") {
+            if fromMenu { say("Deze Mac wordt al bijgewerkt") }
+            return
+        }
+        if fromMenu { setStatus("Deze Mac bijwerken…") }
         queued.insert("#mac")
         queue.async {
             defer { DispatchQueue.main.async { self.queued.remove("#mac") } }
@@ -447,7 +455,7 @@ final class Jobs {
             return
         }
         appLog("Mac bijwerken gestart (\(manual ? "met de hand" : "dagelijks"))")
-        defer { appLog("Mac bijwerken gedaan") }
+        defer { appLog("Mac bijwerken gedaan"); if !running { setStatus("") } }
         let store = CatalogStore.shared
         // in welke catalogus staat deze Mac?
         var cat = Prefs.macCatalogID.flatMap { id in store.catalogs.first { $0.id == id } }
@@ -497,6 +505,7 @@ final class Jobs {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let info: [String: Any] = ["uuid": "mac:" + macName, "name": macName, "kind": "intern", "is_mount": true,
                                    "fs": NSNull(), "capacity": NSNull(), "free": NSNull(), "folders": folders]
+        var fresh: [Entry] = []
         index(label: macName, catalog: c, info: info, user: user, decision: "new", ejectURL: nil) {
             var parts: [(String, [Entry])] = []
             for f in folders {
@@ -509,8 +518,11 @@ final class Jobs {
                 }, cancelled: { self.cancelFlag })
                 parts.append((fname, part))
             }
-            return Indexer.merge(parts)
+            fresh = Indexer.merge(parts)
+            return fresh
         }
+        if !fresh.isEmpty && !cancelFlag { say("\(macName) is bijgewerkt: \(Jobs.num(fresh.filter { !$0.isDir }.count)) bestanden") }
+        if !fresh.isEmpty && !cancelFlag { ThumbJobs.shared.readPlaces(home, name: macName, entries: fresh) }
         Prefs.lastMacIndex = Date()
     }
 
@@ -955,6 +967,20 @@ final class Jobs {
     }
 
     // MARK: status en meldingen
+
+    /// Kort bericht in het venster (verdwijnt vanzelf). Alleen op de hoofdthread lezen.
+    private(set) var said: (id: Int, text: String) = (0, "")
+    func say(_ text: String) {
+        DispatchQueue.main.async {
+            self.said = (self.said.id + 1, text)
+            self.changed()
+        }
+    }
+
+    /// Wat er bezig is, voor de pagina: inlezen (duidelijk zichtbaar) en toestel en plaats lezen (rustig onderaan).
+    func pageState() -> [String: Any] {
+        ["job": status, "back": ThumbJobs.shared.placeStatus, "said": said.text, "sid": said.id]
+    }
 
     private func setStatus(_ s: String) {
         DispatchQueue.main.async {

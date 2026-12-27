@@ -24,12 +24,56 @@ enum CameraID {
         return nil
     }
 
+    /// De naam die een DJI-toestel zelf in de beelden schrijft ("DJI Mavic3Pro", "DJI O4P", "DJI FC8383"): in de eerste 64 KB
+    /// van de beelddata, met de lengte in de byte ervoor.
+    static func dji(_ url: URL) -> String? {
+        guard ["mp4", "mov", "osv"].contains(Indexer.ext(url.lastPathComponent)), let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        var pos: UInt64 = 0
+        var data: [UInt8] = []
+        for _ in 0..<12 {
+            guard (try? h.seek(toOffset: pos)) != nil else { return nil }
+            let b = [UInt8](h.readData(ofLength: 16))
+            guard b.count >= 8 else { return nil }
+            var n = b[0..<4].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+            if n == 1 && b.count == 16 { n = b[8..<16].reduce(UInt64(0)) { $0 << 8 | UInt64($1) } }
+            if b[4..<8].elementsEqual("mdat".utf8) {
+                guard (try? h.seek(toOffset: pos)) != nil else { return nil }
+                data = [UInt8](h.readData(ofLength: 65536))
+                break
+            }
+            let (next, over) = pos.addingReportingOverflow(n)
+            if n < 8 || over { return nil }
+            pos = next
+        }
+        var found: [String] = []
+        for word in ["DJI ", "Osmo "] {
+            let w = [UInt8](word.utf8)
+            var i = 1
+            while i + w.count < data.count {
+                let len = Int(data[i - 1])
+                if data[i] == w[0], data[i..<(i + w.count)].elementsEqual(w), len > w.count, len < 40, i + len <= data.count,
+                   data[i..<(i + len)].allSatisfy({ $0 >= 32 && $0 < 127 }) {
+                    found.append(String(decoding: data[i..<(i + len)], as: UTF8.self))
+                    i += len
+                } else { i += 1 }
+            }
+        }
+        // liever de naam ("DJI Mavic3Pro") dan de code van de lens ("DJI FC4382")
+        return found.first { $0.range(of: "(FC|AC|OQ|HG)[0-9]{3}", options: .regularExpression) == nil } ?? found.first
+    }
+
     // MARK: foto's (ook RAW: CR3, NEF, ARW, ...)
 
-    private static func photo(_ url: URL) -> Cam? {
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let p = CGImageSourceCopyPropertiesAtIndex(src, 0, [kCGImageSourceShouldCache: false] as CFDictionary) as? [CFString: Any]
-        else { return nil }
+    private static func photo(_ url: URL) -> Cam? { properties(url).flatMap { photo($0) } }
+
+    /// Alle gegevens van een foto. Eén keer openen volstaat voor camera én plaats (scheelt veel op een trage schijf).
+    static func properties(_ url: URL) -> [CFString: Any]? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCopyPropertiesAtIndex(src, 0, [kCGImageSourceShouldCache: false] as CFDictionary) as? [CFString: Any]
+    }
+
+    static func photo(_ p: [CFString: Any]) -> Cam? {
         let tiff = p[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         let exif = p[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
         let aux = p[kCGImagePropertyExifAuxDictionary] as? [CFString: Any] ?? [:]
