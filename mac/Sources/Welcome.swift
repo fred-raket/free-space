@@ -153,6 +153,7 @@ enum Welcome {
         if !clean("mac").isEmpty { Prefs.macName = clean("mac") }
         if let a = m["autoIndex"] as? Bool { Prefs.autoIndex = a }
         if let a = m["autoCard"] as? Bool { Prefs.autoCard = a }
+        if let a = m["mhlAlways"] as? Bool { Prefs.mhlAlways = a }
         Prefs.welcomed = true
         appLog("Welkomstscherm: \(m["skipped"] as? Bool == true ? "overgeslagen" : (m["join"] as? Bool == true ? "aangesloten bij een team" : "ingesteld"))")
         if m["skipped"] as? Bool == true { w.pushMounted(); return }

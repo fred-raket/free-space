@@ -30,11 +30,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: cd mac && WRANGLE_DIR="$GITHUB_WORKSPACE/wrangle-bin" bash build.sh
       - name: DMG maken
-        run: |
-          mkdir -p dmg
-          cp -R "mac/build/Free Space.app" dmg/
-          ln -s /Applications dmg/Applications
-          hdiutil create -volname "Free Space" -srcfolder dmg -ov -format UDZO FreeSpace-mac.dmg
+        run: bash mac/dmg.sh "$PWD/FreeSpace-mac.dmg"
       - name: Aan de release hangen
         if: github.event_name == 'release'
         env:

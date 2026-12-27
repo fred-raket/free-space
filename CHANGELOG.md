@@ -9,6 +9,33 @@
   - **Waarom:** een foto die niet meer te lezen was, telde als "geen ster, beveiligd". Nu wordt er dan niets aangepast.
   - Haal je in de camera een ster of beveiliging weg, dan verdwijnt die nu ook in de catalogus als je de kaart opnieuw inleest.
 
+- **Zoeken op datum, in gewone taal.** Typ bv. "vestrock augustus", "16 aug 2025", "gisteren", "vorige week", "zomer 2025", "mei tot juli" of "video's van juni" in het zoekveld. Je krijgt eerst de projecten uit die periode, daarna de bestanden, nieuwste eerst.
+  - Boven de resultaten staat welke periode Free Space begrepen heeft. Zonder jaar is dat de laatste keer; met één klik zie je de twee jaren ervoor, of zoek je alleen op naam.
+  - De andere woorden mogen nu ook in de map staan: "vestrock augustus" vindt dus ook de beelden in het project. Een map die zelf "augustus" heet, vind je nog altijd.
+  - Het gaat om de datum van het bestand. Er moet niets opnieuw ingelezen worden.
+  - **Waarom:** gevraagd door Fred. Je weet vaker nog wanneer je iets filmde dan hoe het bestand heet.
+
+- **Rustige suggesties bij het zoeken.** Vanaf 5 letters toont Free Space boven de resultaten hoogstens drie projecten of schijven die je wellicht bedoelt. Past er niets, dan zie je niets, en er klapt nooit een lijst open.
+
+- **Duidelijker installeren op de Mac.** Het venster van de download toont met een pijl waar je Free Space naartoe sleept, en met echte schermafdrukken hoe je macOS de app de eerste keer laat openen.
+  - **Waarom:** gevraagd door Fred. Die melding van macOS lijkt alsof er iets mis is, en de knop om door te gaan staat ver weg.
+
+- **Twee mappen vergelijken: je ziet waar je naartoe kopieert.** Op de knoppen staat de naam van de schijf ("35 bestanden naar T7") in plaats van "links" en "rechts". Staan beide mappen op dezelfde schijf, dan staat de naam van de map er.
+  - Boven elke kant staat groot de map en eronder de schijf; het volledige pad zie je als je de muis erop houdt.
+  - **Waarom:** gevraagd door Fred. Met "links" en "rechts" wist je niet wat je ging doen.
+
+- **Voorbeeld van een projectmap** in het welkomstscherm en de instellingen is nu "261225_projectnaam" in plaats van "261225_klant_project": je vult enkel een naam in.
+
+- **Nieuwe vraag in het welkomstscherm: controlebestand bij elke kopie?** Bij de stap "Op deze Mac" kies je of er bij elke kopie een MHL-bestand tussen je beelden komt. Standaard uit: de controlegetallen staan in de catalogus en je maakt het bestand op vraag. Later wijzigen kan in het menu met "MHL-bestand bij elke kopie".
+  - **Waarom:** gevraagd door Fred. De keuze zat enkel in het menu, waar bijna niemand ze vindt.
+
+- **Per kopie kiezen of er een controlebestand bij komt.** In de vensters Nieuw project, Toevoegen aan project en bij een eigen bestemming staat het vinkje "Zet een controlebestand (MHL) bij de beelden". Het begint op je standaardkeuze. Bij een hele kaart staat het er niet: daar zet Wrangle altijd zijn eigen map `ascmhl`.
+  - **Waarom:** gevraagd door Fred. Voor de ene klant wil je een bewijs op de schijf, voor de andere niet.
+
+- **Steun Free Space:** onderaan in de balk staat een klein linkje om iets te doneren, via GitHub Sponsors. Er verschijnt nooit vanzelf een venster, en alles blijft gratis.
+
+- **Juiste tekst onderaan:** "Inlezen verandert niets op je schijven" in plaats van "Alleen-lezen catalogus · schijven worden nooit gewijzigd". Dat klopte niet meer: je kan kopiëren, verplaatsen en de catalogus aanpassen.
+
 ## 1.2.1
 
 - **Free Space loopt niet meer vast bij mappen met veel foto's of video's.** Dat gebeurde vooral bij het kiezen van een map (twee mappen vergelijken, een plaats kiezen) terwijl er nog veel miniaturen gemaakt werden.

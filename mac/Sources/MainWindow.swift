@@ -485,7 +485,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         }
         lastThumbs = js(ThumbJobs.shared.pageState())
         var prefs: [String: Any] = ["first": !Prefs.welcomed, "user": Prefs.userName ?? "", "mac": Prefs.macShownName, "macLive": true,
-                                    "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard,
+                                    "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard, "mhlAlways": Prefs.mhlAlways,
                                     "wrangle": Prefs.useWrangle && Wrangle.tool != nil && Wrangle.works]
         if let t = Prefs.pendingTeam { prefs["pendingTeam"] = t }
         if let j = pendingJoin { prefs["join"] = j }          // de pagina meldt obJoinSeen als ze het heeft

@@ -81,7 +81,7 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 - **Spatiebalk:** grote voorvertoning zoals in de Finder. Blader met de pijltjes.
 
 **Kopiëren** (knoppen rechts, rechtsklik, slepen, of Cmd+C en Cmd+V)
-- **Nieuw project…:** maakt een projectmap met de datum van de opnames (bv. `260927_Klant`) of met een projectnummer dat je zelf invult (bv. `26123_Klant`, zie Projectmappen), en je eigen mapindeling, en kopieert de bestanden in de juiste map.
+- **Nieuw project…:** maakt een projectmap met de datum van de opnames (bv. `260927_projectnaam`) of met een projectnummer dat je zelf invult (bv. `26123_projectnaam`, zie Projectmappen), en je eigen mapindeling, en kopieert de bestanden in de juiste map.
 - **Toevoegen aan bestaand project…:** kies een project uit de catalogus.
 - **Locatie 1 en locatie 2:** in het venster Nieuw project kies je met twee knoppen waar het project komt. Locatie 2 is de backup en mag leeg blijven. Allebei een map naar keuze, op een schijf of op je Mac, maar niet op dezelfde schijf. Je ziet meteen hoeveel plaats er vrij is.
 - **Submap per camera:** zet bij de instellingen, stap Projectmappen, onder "Bestanden van de kaart komen in" het vakje **met een submap per camera** aan. Elk bestand komt dan in een map met de naam van de camera waarmee het gemaakt is, bv. `02_MEDIA/Canon EOS R6 Mark III`. Free Space leest de camera uit het bestand zelf (foto's, Canon-, Nikon-, DJI- en Sony-video, RED-clips per cameraletter), niet uit de kaart, want een kaart zit niet altijd in dezelfde camera. Twee camera's van hetzelfde model krijgen het einde van hun serienummer erbij. Is de camera niet te lezen, dan komt het bestand in een map met de naam van de kaart. Dit werkt bij Nieuw project en bij Toevoegen aan bestaand project.
@@ -93,7 +93,7 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 **Veilig kopiëren**
 - Elk bestand wordt tijdens het kopiëren gehasht en daarna opnieuw van de schijf gelezen en vergeleken met een controlegetal (xxHash64, de standaard van Silverstack en ShotPut). Pas als dat klopt, krijgt het zijn echte naam. Waarom xxHash64 en niet MD5: dat is vele keren sneller bij grote bestanden, zoals RED-clips, en even betrouwbaar (zie de [README](README.md#waarom-xxhash64-om-te-controleren)).
 - De **controlegetallen** gaan naar de catalogus, net als de miniaturen. Er komen dus geen extra bestanden tussen je beelden. Rechts bij een bestand zie je wanneer en door wie het gecontroleerd is.
-- **MHL-rapport op vraag:** rechts bij een map, **MHL-rapport maken**. Dan komt er een .mhl-bestand in die map, bv. om mee te geven aan een klant of montagehuis. Wil je bij elke kopie een .mhl-bestand, zet dan in het menu **MHL-bestand bij elke kopie** aan.
+- **MHL-rapport op vraag:** rechts bij een map, **MHL-rapport maken**. Dan komt er een .mhl-bestand in die map, bv. om mee te geven aan een klant of montagehuis. Of zet bij het kopiëren het vinkje **Zet een controlebestand (MHL) bij de beelden** aan. Wil je dat vinkje standaard aan, zet dan in het menu **MHL-bestand bij elke kopie** aan; dat geldt ook voor slepen en plakken.
 - **Wrangle:** het kopiëren zelf gebeurt met [Wrangle](https://github.com/joennespreuwers/wrangle) van Joenne Spreuwers, dat in de app zit. Tijdens het kopiëren staat er een verborgen map `.freespace-kopie` op de schijf. Pas als alles gecontroleerd is, krijgen de bestanden hun plek en gaat die map weg.
 - **Onderbroken?** Valt de Mac uit of gaat de kaart er te vroeg uit, sluit dan alles opnieuw aan: Free Space maakt de kopie vanzelf af en geeft een melding.
 - Bestanden die er al staan, worden overgeslagen. Bij een andere versie met dezelfde naam komt er een extra map, zodat er nooit iets overschreven wordt.
@@ -106,6 +106,8 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 ## 5. Zoeken en bladeren
 
 - **Zoeken** in alle schijven tegelijk, op naam van bestand of map. Typ meerdere woorden om verder te verfijnen.
+- **Suggesties:** vanaf 5 letters zie je boven de resultaten hoogstens drie projecten of schijven die je wellicht bedoelt. Past er niets, dan zie je niets.
+- **Zoeken op datum:** typ gewoon "vestrock augustus", "16 aug 2025", "gisteren", "vorige week", "zomer 2025", "mei tot juli" of "video's van juni". Boven de resultaten zie je welke periode Free Space begrepen heeft; daar kies je ook een ander jaar of **Alleen op naam zoeken**.
 - **Bladeren** in kolommen. Sleep de lijn tussen twee kolommen om ze breder te maken. Dubbelklik op de lijn om ze passend te maken.
 - **Rechts** zie je bij een bestand op welke andere schijven het nog staat (zelfde naam en grootte).
 - **Toon wat al gebackupt is** (bij een SSD of je Mac): toont met een bolletje of een bestand ook op een HDD staat.
@@ -126,9 +128,9 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 
 ## 6. Projecten
 
-Free Space herkent projectmappen aan de datum vooraan: `260927_Klant`, `20260927_Klant` en `2026-09-27 Klant` werken allemaal.
+Free Space herkent projectmappen aan de datum vooraan: `260927_projectnaam`, `20260927_projectnaam` en `2026-09-27 projectnaam` werken allemaal.
 
-Werken jullie met projectnummers (bv. `26123_Klant` of `P0042 Klant`)? Kies dan bij de instellingen "Een projectmap begint met: Een projectnummer", of klik op **Toon een bestaande projectmap…** en kies er een in Finder. Free Space leest dan zelf hoe de naam opgebouwd is (nummer of datum, en het teken ertussen) en neemt de mappen erin over. Je ziet wat het begrepen heeft en kan het nog aanpassen. Daarna:
+Werken jullie met projectnummers (bv. `26123_projectnaam` of `P0042 projectnaam`)? Kies dan bij de instellingen "Een projectmap begint met: Een projectnummer", of klik op **Toon een bestaande projectmap…** en kies er een in Finder. Free Space leest dan zelf hoe de naam opgebouwd is (nummer of datum, en het teken ertussen) en neemt de mappen erin over. Je ziet wat het begrepen heeft en kan het nog aanpassen. Daarna:
 - vul je bij **Nieuw project** het projectnummer zelf in, met de naam in een apart veld;
 - herkent de catalogus alle mappen die zo beginnen als project. Als datum telt dan de datum van de map. Mappen met een datum vooraan blijven ook projecten.
 
@@ -164,7 +166,7 @@ Op de startpagina:
 ## 9. Catalogi en werken zonder verbinding
 
 **De eerste keer: het welkomstscherm.** Bij de eerste start vraagt Free Space in een paar stappen hoe je werkt:
-- **Nieuw beginnen:** je naam en die van je Mac, alleen op deze Mac of met een team, hoe je projectmappen heten (bv. `261202_klant_project`) en welke mappen erin komen. De mappen kan je ook laten overnemen uit een bestaand project.
+- **Nieuw beginnen:** je naam en die van je Mac, alleen op deze Mac of met een team, hoe je projectmappen heten (bv. `261202_projectnaam`) en welke mappen erin komen. De mappen kan je ook laten overnemen uit een bestaand project. Op het einde kies je of schijven en kaarten vanzelf ingelezen worden, en of er bij elke kopie een controlebestand (MHL) bij je beelden komt.
 - **Aansluiten bij een team:** de app zoekt Home Assistant of de server op het netwerk. Je kan ook het adres invullen of de uitnodigingslink van een collega gebruiken. Je neemt dan de instellingen van het team over.
 
 Later aanpassen: menu **Free Space › Teaminstellingen** (Cmd + ,; bij een catalogus die alleen op je Mac staat heet het **Projectinstellingen**), of onderaan de webpagina op **Instellingen**. Opnieuw beginnen kan via **Free Space › Welkomstscherm opnieuw tonen**.

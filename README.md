@@ -56,7 +56,7 @@ Je kan klein beginnen en later een server toevoegen. Je hoeft niets opnieuw in t
 Ga naar **[Releases](https://github.com/fred-raket/free-space/releases/latest)** en download:
 
 - **Mac:** `FreeSpace-mac.dmg`. Open het en sleep Free Space naar Apps.
-  De eerste keer zegt macOS dat de app niet geopend kan worden, omdat ze niet bij Apple geregistreerd is. Ga dan naar Systeeminstellingen, Privacy en beveiliging, en klik onderaan op **Toch openen**. Dat hoeft maar één keer.
+  De eerste keer zegt macOS dat de app niet geopend kan worden, omdat ze niet bij Apple geregistreerd is. Ga dan naar Systeeminstellingen, Privacy en beveiliging, en klik onderaan op **Open toch**. Dat hoeft maar één keer.
 - **Windows:** `FreeSpace-windows.zip`. Pak uit en dubbelklik op `FreeSpace.exe`. De catalogus opent in je browser.
   Krijg je een blauwe melding van Windows, klik dan op **Meer informatie** en **Toch uitvoeren**.
 

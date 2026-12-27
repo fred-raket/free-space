@@ -165,6 +165,12 @@ tr.r.sel td{background:var(--accent-d)}
 .ptag:hover{border-color:var(--accent)}
 .pathcell{color:var(--muted);font-family:var(--mono);font-size:11.5px}
 .disktag{display:inline-block;background:var(--panel2);border:1px solid var(--line2);border-radius:5px;padding:1px 7px;font-size:11.5px}
+.res-s{margin-top:7px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.res-s button{font:inherit;cursor:pointer}
+.res-s button:hover{color:var(--accent)}
+.res-d{margin-top:4px;font-size:12.5px}
+.res-d b{color:var(--text)}
+.res-d a{color:var(--accent);margin-left:12px}
 .res-h{padding:10px 14px;color:var(--muted);border-bottom:1px solid var(--line)}
 
 .inspector{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:18px}
@@ -234,7 +240,7 @@ footer{grid-column:1/4;border-top:1px solid var(--line);background:var(--panel);
 .ob select{width:100%;height:30px;border-radius:7px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);padding:0 6px;font-family:var(--mono);font-size:12px}
 .ob-tog{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .ob-tog:last-child{border-bottom:0}
-.ob-tog input{margin-top:3px;width:16px;height:16px;accent-color:var(--accent)}
+.ob-tog input{flex:none;margin-top:3px;width:16px;height:16px;accent-color:var(--accent)}
 .ob-tog b{display:block;color:var(--text)}
 .ob-tog span{color:var(--muted);font-size:12.5px}
 .ob-found{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
@@ -419,11 +425,17 @@ input:focus,select:focus{border-color:var(--accent)}
 .fch{display:flex;align-items:center;gap:6px;white-space:normal !important}
 .fch span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fch .btn{padding:1px 8px;font-size:11px}
+.fch{flex-wrap:wrap}
+.fch .fcwho{flex:1 0 100%}
+.fch .fcwho b,.fch .fcwho small{display:block;overflow:hidden;text-overflow:ellipsis;font-family:var(--font,inherit)}
+.fch .fcwho b{font-size:14px;color:var(--text)}
+.fch .fcwho small{font-size:12.5px;color:var(--accent)}
+.fcto{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tn .fcx,.tn .fcx0{width:13px;height:13px;margin:0 2px 0 0;flex:none;accent-color:var(--accent)}
 .tn .fcx0{display:inline-block}
 .tn.diff .nm{color:#ffd27a}
 .fc-act{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 2px;margin-top:8px;background:var(--panel);border-top:1px solid var(--line)}
-.fc-act .info{color:var(--muted);font-size:12px;flex:1;min-width:200px}
+.fc-act .info{color:var(--muted);font-size:12px;flex:1 0 100%}
 .fc-act .btn{padding:5px 11px}
 .fc-pick .list{max-height:360px;overflow:auto;margin-top:8px}
 .fc-pick .lrow small{display:block;color:var(--dim);font-family:var(--mono);font-size:11px}
@@ -517,7 +529,7 @@ html.lightbg .modal-bg{background:#0005}
     <div class="logo" id="logoHome" title="Naar de startpagina" style="cursor:pointer"><div class="mark"><svg width="17" height="17" viewBox="0 0 24 24" fill="#0c1a3a"><path d="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12.1,16L11.22,13.77C10.95,13.29 11.11,12.68 11.59,12.4L12.45,11.9C12.93,11.63 13.54,11.79 13.82,12.27L15.74,14.69C17.12,13.59 18,11.9 18,10A6,6 0 0,0 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18M12.09,13.27L14.58,19.58L17.17,18.08L12.95,12.77L12.09,13.27Z"/></svg></div>Free Space</div>
     <div class="search">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="text" placeholder="Zoek mappen en bestanden op naam…" autocomplete="off">
+      <input id="q" type="text" placeholder="Zoek op naam of datum, bv. vestrock augustus" autocomplete="off">
     </div>
     <div class="spacer"></div>
     <button class="btn primary" id="btnIndex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Schijf indexeren</button>
@@ -554,7 +566,7 @@ html.lightbg .modal-bg{background:#0005}
 
   <section class="inspector"><button class="mback" id="mbackDetail" style="padding-left:0">‹ Terug</button><div id="insp"></div></section>
 
-  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><div class="spacer"></div><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Alleen-lezen catalogus · schijven worden nooit gewijzigd</span></footer>
+  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
 </div>
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
@@ -902,7 +914,7 @@ function renderHome(){
   $('#cols').innerHTML = `<div class="home">
     <h1>Lost in space?</h1>
     <p class="hlead">${ds.length ? 'Zoek een bestand, map, project of schijf' : 'De catalogus is nog leeg. Sluit een schijf aan en klik rechtsboven op Schijf indexeren.'}</p>
-    <div class="hsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="hq" type="text" placeholder="vestrock, 250901, A001_C003…" autocomplete="off"></div>
+    <div class="hsearch">${ICON('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="hq" type="text" placeholder="vestrock, augustus, gisteren, A001_C003…" autocomplete="off"></div>
     <div class="htiles">${tiles}</div>
     <div class="htot"><span><b>${ds.length}</b> schijven</span><span><b>${fmtBytes(used)}</b> gebruikt</span><span><b class="acc">${fmtBytes(free)}</b> vrij</span><span><b>${num(files)}</b> bestanden</span></div>
   </div>`;
@@ -1108,6 +1120,17 @@ function bkVal(main){
   return el.value && el.value !== main ? {backup: el.value} : {};
 }
 
+// Controlebestand (MHL) tussen de beelden, per kopie te kiezen; begint op de standaardkeuze van deze Mac.
+// Niet bij een hele kaart: daar zet Wrangle altijd zijn eigen map ascmhl.
+const wholeCardSel = () => S.selItems.length === 1 && S.selItems[0].path === '/' && !!(window.__scPrefs || {}).wrangle;
+function mhlSelect(){
+  const p = window.__scPrefs || {};
+  if(!inMacApp() || !('mhlAlways' in p) || wholeCardSel()) return '';
+  return `<label class="bkon"><input type="checkbox" id="mhlon" ${p.mhlAlways ? 'checked' : ''}> Zet een controlebestand (MHL) bij de beelden</label>
+    <p style="color:var(--dim);font-size:12px;margin:4px 0 0">Als bewijs dat de kopie klopt. Zonder vinkje bewaart Free Space de controlegetallen in de catalogus, en maak je het bestand later als je het nodig hebt.</p>`;
+}
+const mhlVal = () => $('#mhlon') ? {mhl: $('#mhlon').checked} : {};
+
 async function selToProject(){
   const places = await api('/api/project_places');
   modal(`<h2>Toevoegen aan bestaand project</h2>
@@ -1115,6 +1138,7 @@ async function selToProject(){
     <div class="cplist" id="cplist"></div>
     <p style="color:var(--dim);font-size:12px">Alleen projecten op een schijf die nu aangesloten is, kunnen gekozen worden.</p>
     ${bkSelect()}
+    ${mhlSelect()}
     <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button></div>`);
   const draw = () => {
     const q = $('#cpq').value.trim().toLowerCase();
@@ -1125,7 +1149,7 @@ async function selToProject(){
       || '<div style="padding:12px;color:var(--dim)">Geen projecten gevonden.</div>';
     $('#cplist').querySelectorAll('.cprow:not(.off)').forEach(r => r.onclick = () => {
       const p = places[+r.dataset.k];
-      const bk = bkVal(p.disk);
+      const bk = Object.assign(bkVal(p.disk), mhlVal());
       closeModal();
       appPost(selPayload(Object.assign({type: 'project', disk: p.disk, path: p.path, name: p.name}, camMedia(), bk)));
     });
@@ -1199,6 +1223,7 @@ function selNewProject(){
     <div class="kbtn">${kinds.map(k => `<button data-t="${esc(k)}">${esc(tplLabel(k, tpls[k]))}</button>`).join('')}<button data-t="los">Los</button></div>
     <label>Waar naartoe</label>
     <div id="nplaces"></div>
+    ${mhlSelect()}
     <div id="nperr" style="color:var(--warn);margin-top:10px"></div>
     <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="npgo">Kopiëren</button></div>`);
   S.places = {};
@@ -1232,7 +1257,7 @@ function selNewProject(){
     if(!S.places[1]){ $('#nperr').textContent = 'Kies locatie 1.'; return; }
     if(placeErr()){ $('#nperr').textContent = placeErr(); return; }
     localStorage.setItem('ptype', ptype);
-    const bk = {second: !!S.places[2]};
+    const bk = Object.assign({second: !!S.places[2]}, mhlVal());
     closeModal();
     // de mappen meesturen: zo kent de app ook eigen soorten
     const t = ptype === 'los' ? {folders: [], media: ''} : tpls[ptype];
@@ -1247,12 +1272,14 @@ function selToDest(id){
   modal(`<h2>Naar ${esc(d.name)}</h2>
     <p>Per opnamedag komt er een map met de datum ervoor, bijvoorbeeld <span style="font-family:var(--mono)">260815_Italië</span>. Laat de naam leeg voor alleen de datum.</p>
     <label>Naam (mag leeg)</label><input type="text" id="dn" placeholder="bv. Italië">
+    ${mhlSelect()}
     <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="dgo2">Kopiëren</button></div>`);
   $('#dn').focus();
   $('#dgo2').onclick = () => {
     const n = $('#dn').value.trim().replace(/[\/:]/g, '-');
+    const mhl = mhlVal();
     closeModal();
-    appPost(selPayload({type: 'dest', id, name: n}));
+    appPost(selPayload(Object.assign({type: 'dest', id, name: n}, mhl)));
   };
 }
 
@@ -2452,6 +2479,18 @@ function fcSync(){
     b.el.indeterminate = n > 0 && n < b.rels.length;
   }
 }
+// hoe noem je de twee kanten? Op naam van de schijf; staan ze op dezelfde schijf, dan op naam van de map.
+// Heten ook de mappen hetzelfde, dan met het stuk van het pad waarin ze verschillen.
+function fcNames(r){
+  if(r.a.disk_name !== r.b.disk_name) return {a: r.a.disk_name, b: r.b.disk_name, word: 'op'};
+  const pa = r.a.path.split('/').filter(Boolean), pb = r.b.path.split('/').filter(Boolean);
+  const la = pa[pa.length - 1] || r.a.disk_name, lb = pb[pb.length - 1] || r.b.disk_name;
+  if(la !== lb) return {a: la, b: lb, word: 'in'};
+  let i = 1;
+  while(i < Math.max(pa.length, pb.length) && pa[pa.length - 1 - i] === pb[pb.length - 1 - i]) i++;
+  const from = p => { const d = p[p.length - 1 - i]; return d ? d + (i > 1 ? ' / … / ' : ' / ') + la : la + ' (bovenaan)'; };
+  return {a: from(pa), b: from(pb), word: 'in'};
+}
 function renderCompare(){
   const c = S.cmp; if(!c) return;
   const r = c.r && !c.r.error ? c.r : null;
@@ -2459,7 +2498,10 @@ function renderCompare(){
   const head = (k, tree) => {
     const x = r ? r[k] : null;
     const all = tree && tree.miss ? `<button class="btn fcall" data-all="${k}" title="Alles aan- of uitvinken wat aan de andere kant ontbreekt">${tree.rels.every(x => c.sel.has(x)) ? 'Alles uitvinken' : 'Alles aanvinken'}</button>` : '';
-    return `<div class="ch fch"><span>${x ? `${esc(x.disk_name)}${x.kind ? ' · ' + KIND(x.kind) : ''} · ${esc(x.path)}` : c[k] ? 'laden…' : 'Nog geen map gekozen'}</span>
+    const last = x ? x.path.split('/').filter(Boolean).pop() || x.disk_name : '';
+    const what = x ? `<b>${esc(last)}</b><small>${esc(x.disk_name)}${x.kind ? ' · ' + KIND(x.kind) : ''}</small>`
+      : `<b>${c[k] ? esc(c[k].name || 'Laden…') : 'Nog geen map gekozen'}</b><small>${c[k] && c[k].disk_name ? esc(c[k].disk_name) : k === 'a' ? 'Links' : 'Rechts'}</small>`;
+    return `<div class="ch fch"><span class="fcwho" title="${x ? esc(x.disk_name + ': ' + x.path) : ''}">${what}</span>
       ${all}${inMacApp() ? `<button class="btn fcpick" onclick="fcSearchName('${k}')" title="Ook mappen op schijven die niet aangesloten zijn">Zoek op naam</button>` : ''}<button class="btn fcpick ${c[k] ? '' : 'primary'}" data-pick="${k}">${c[k] ? 'Andere map…' : 'Kies een map…'}</button></div>`;
   };
   let html = `<div class="dtop"><div><h2>Twee mappen vergelijken</h2>
@@ -2470,10 +2512,10 @@ function renderCompare(){
   else if(c.r && c.r.error) html += '<div class="warnbox">Kon niet vergelijken. Bestaan beide mappen nog (en is de schijf aangesloten)?</div>';
   if(r){
     L = fcTree(r.rows, 'a'); R = fcTree(r.rows, 'b');
-    const n = r.count, z = r.size, diffs = n.only_a + n.only_b + n.diff;
+    const nm = fcNames(r), n = r.count, z = r.size, diffs = n.only_a + n.only_b + n.diff;
     const parts = [];
-    if(n.only_a) parts.push(`<b>${nfiles(n.only_a)} (${fmtBytes(z.only_a)})</b> ${n.only_a === 1 ? 'ontbreekt' : 'ontbreken'} rechts`);
-    if(n.only_b) parts.push(`<b>${nfiles(n.only_b)} (${fmtBytes(z.only_b)})</b> ${n.only_b === 1 ? 'ontbreekt' : 'ontbreken'} links`);
+    if(n.only_a) parts.push(`<b>${nfiles(n.only_a)} (${fmtBytes(z.only_a)})</b> ${n.only_a === 1 ? 'ontbreekt' : 'ontbreken'} ${nm.word} <b>${esc(nm.b)}</b>`);
+    if(n.only_b) parts.push(`<b>${nfiles(n.only_b)} (${fmtBytes(z.only_b)})</b> ${n.only_b === 1 ? 'ontbreekt' : 'ontbreken'} ${nm.word} <b>${esc(nm.a)}</b>`);
     if(n.diff) parts.push(`<b>${num(n.diff)}</b> met dezelfde naam maar een andere grootte (geel)`);
     html += `<div class="dblock"><div class="ctot ${diffs ? 'warnbox' : 'okbox'}">${diffs
         ? parts.join(' · ') + `. ${nfiles(n.same)} staan op beide plaatsen.`
@@ -2503,15 +2545,16 @@ function fcActions(){
   const pick = st => r.rows.filter(x => x.st === st && c.sel.has(x.rel));
   const toB = pick('only_a'), toA = pick('only_b');
   const sum = l => l.reduce((t, x) => t + ((x.a || x.b).size || 0), 0);
-  const app = inMacApp();
+  const app = inMacApp(), nm = fcNames(r);
+  const btn = (id, list, name) => `<button class="btn primary" id="${id}" ${list.length && okA && okB ? '' : 'disabled'} title="Kopiëren naar ${esc(name)}">${list.length ? `${nfiles(list.length)} (${fmtBytes(sum(list))})` : 'Niets'} naar <span class="fcto">${esc(name)}</span></button>`;
   const okA = app && (r.a.live || diskMounted(r.a.disk_name)), okB = app && (r.b.live || diskMounted(r.b.disk_name));
   const missing = [!okA ? r.a.disk_name : null, !okB ? r.b.disk_name : null].filter(Boolean);
   const hint = !app ? 'Overzetten kan in de Mac-app, met beide schijven aangesloten.'
     : missing.length ? `Sluit ${missing.map(esc).join(' en ')} aan op deze Mac om over te zetten.`
     : 'Wordt gekopieerd en gecontroleerd (xxHash64), naar dezelfde plek in de andere map.';
   el.innerHTML = `<span class="info">${toB.length + toA.length ? `${nfiles(toB.length + toA.length)} aangevinkt. ` : 'Vink aan wat moet worden overgezet. '}${hint}</span>
-    <button class="btn primary" id="fcToB" ${toB.length && okA && okB ? '' : 'disabled'}>${toB.length ? `${nfiles(toB.length)} (${fmtBytes(sum(toB))})` : 'Niets'} naar rechts</button>
-    <button class="btn primary" id="fcToA" ${toA.length && okA && okB ? '' : 'disabled'}>${toA.length ? `${nfiles(toA.length)} (${fmtBytes(sum(toA))})` : 'Niets'} naar links</button>`;
+    ${btn('fcToB', toB, nm.b)}
+    ${btn('fcToA', toA, nm.a)}`;
   const send = (list, from, to) => {
     // een map buiten de catalogus heeft een volledig pad: dan schijf "/"
     const fd = from.live ? '/' : from.disk_name, td = to.live ? '/' : to.disk_name;
@@ -2519,7 +2562,7 @@ function fcActions(){
     appPost({cmd: 'offload', disk: fd,
              items: list.map(x => ({path: base + '/' + x.rel, is_dir: false, mtime: (x.a || x.b).mtime || 0})),
              target: {type: 'tree', disk: td, src_root: from.path, dst_root: to.path, name: to.name || to.disk_name}});
-    el.querySelector('.info').textContent = `Bezig met overzetten naar ${to.disk_name}. Klik daarna op Opnieuw vergelijken.`;
+    el.querySelector('.info').textContent = `Bezig met overzetten naar ${to === r.a ? nm.a : nm.b}. Klik daarna op Opnieuw vergelijken.`;
     if(!$('#fcAgain')){ const b = document.createElement('button'); b.className = 'btn'; b.id = 'fcAgain'; b.textContent = 'Opnieuw vergelijken'; b.onclick = runCompare; el.appendChild(b); }
   };
   $('#fcToB').onclick = () => send(toB, r.a, r.b);
@@ -2644,20 +2687,166 @@ function projectOf(e){
   if(!e.is_dir) parts.pop();
   return parts.find(isProject) || null;
 }
-let searchT;
+// ---- datums in gewone taal in het zoekveld: "vestrock augustus", "16 aug 2025", "gisteren", "zomer 2026", "mei tot juli"
+const DQ_MONTHS = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+const DQ_ALT = {jan:0, feb:1, febr:1, mrt:2, mar:2, apr:3, jun:5, jul:6, aug:7, sep:8, sept:8, okt:9, oct:9, nov:10, dec:11,
+  january:0, february:1, march:2, may:4, june:5, july:6, august:7, october:9};
+const DQ_DAYS = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+const DQ_SEASONS = {lente:2, voorjaar:2, zomer:5, herfst:8, najaar:8, winter:11};      // eerste maand, drie maanden lang
+const DQ_KINDS = {foto:'image', "foto's":'image', fotos:'image', video:'video', "video's":'video', videos:'video', filmpjes:'video'};
+function dqMonth(w){
+  w = (w || '').replace(/\.$/, '');
+  let i = DQ_MONTHS.indexOf(w); if(i >= 0) return i;
+  if(w in DQ_ALT) return DQ_ALT[w];
+  if(w.length < 4 || w === 'maar') return -1;                                   // al tijdens het typen: "augu", "septem"
+  i = DQ_MONTHS.findIndex(m => m.startsWith(w)); return i;
+}
+// Leest vanaf woord i één datum: {n: aantal woorden, a, b: Date (b telt niet mee), t: tekst, y: jaar als het niet getypt is}
+function dqAt(w, i, now){
+  const D = (y, m, d) => new Date(y, m, d), Y = now.getFullYear(), today = D(Y, now.getMonth(), now.getDate());
+  const x = w[i], nx = w[i + 1] || '', ok = (y, m, d) => { const t = D(y, m, d); return y >= 1980 && y <= Y + 1 && t.getMonth() === m && t.getDate() === d; };
+  const long = t => t.getDate() + ' ' + DQ_MONTHS[t.getMonth()] + ' ' + t.getFullYear();
+  const day = (y, m, d, n, guess) => ok(y, m, d) ? {n, a: D(y, m, d), b: D(y, m, d + 1), t: long(D(y, m, d)), y: guess ? y : null} : null;
+  const month = (y, m, n, guess) => y >= 1980 && y <= Y + 1 ? {n, a: D(y, m, 1), b: D(y, m + 1, 1), t: DQ_MONTHS[m] + ' ' + y, y: guess ? y : null} : null;
+  const plus = (t, k) => D(t.getFullYear(), t.getMonth(), t.getDate() + k), one = (t, n, name) => ({n, a: t, b: plus(t, 1), t: name + ' (' + long(t) + ')'});
+  const yearOf = s => /^(19|20)\d\d$/.test(s) ? +s : /^'\d\d$/.test(s) ? 2000 + +s.slice(1) : 0;
+  // na een maand mag het jaar kort: "aug 25" = augustus 2025
+  const yearAfter = s => yearOf(s) || (/^\d\d$/.test(s) && +s >= 10 && +s <= Y % 100 ? 2000 + +s : 0);
+  let m;
+  if(x === 'vandaag') return one(today, 1, x);
+  if(x === 'gisteren') return one(plus(today, -1), 1, x);
+  if(x === 'eergisteren') return one(plus(today, -2), 1, x);
+  // deze/vorige week, maand, jaar, weekend, zaterdag
+  const prev = ['vorige', 'vorig', 'afgelopen', 'laatste'].includes(x), cur = ['deze', 'dit'].includes(x);
+  if(prev || cur){
+    const mon = plus(today, -((today.getDay() + 6) % 7)), k = prev ? 1 : 0;
+    if(nx === 'week') return {n: 2, a: plus(mon, -7 * k), b: plus(mon, 7 - 7 * k), t: x + ' week'};
+    if(nx === 'weekend'){ const sat = plus(mon, today.getDay() === 0 || today.getDay() === 6 ? 5 - 7 * k : prev ? -2 : 5); return {n: 2, a: sat, b: plus(sat, 2), t: x + ' weekend'}; }
+    if(nx === 'maand') return Object.assign(month(D(Y, now.getMonth() - k, 1).getFullYear(), D(Y, now.getMonth() - k, 1).getMonth(), 2));
+    if(nx === 'jaar') return {n: 2, a: D(Y - k, 0, 1), b: D(Y - k + 1, 0, 1), t: String(Y - k)};
+    const i2 = nx in DQ_SEASONS || dqMonth(nx) >= 0 || DQ_DAYS.includes(nx) ? dqAt(w, i + 1, now) : null;
+    return i2 ? Object.assign(i2, {n: i2.n + 1}) : null;
+  }
+  const wd = DQ_DAYS.indexOf(x);
+  if(wd >= 0) return one(plus(today, -((today.getDay() - wd + 7) % 7 || (w[i - 1] === 'vorige' ? 7 : 0))), 1, x);
+  // cijfers: 2026-08-16, 16/8/2026, 16-8, 8/2026, 20260816, 260816
+  if(m = x.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)) return day(+m[1], m[2] - 1, +m[3], 1);
+  if(m = x.match(/^(\d{4})[-/.](\d{1,2})$/)) return m[2] >= 1 && m[2] <= 12 ? month(+m[1], m[2] - 1, 1) : null;
+  if(m = x.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/)) return day(m[3].length === 2 ? 2000 + +m[3] : +m[3], m[2] - 1, +m[1], 1);
+  if(m = x.match(/^(\d{1,2})[-/](\d{4})$/)) return m[1] >= 1 && m[1] <= 12 ? month(+m[2], m[1] - 1, 1) : null;
+  if(m = x.match(/^(\d{1,2})[-/](\d{1,2})$/)){ const y = D(Y, m[2] - 1, +m[1]) > today ? Y - 1 : Y; return day(y, m[2] - 1, +m[1], 1, true); }
+  if(m = x.match(/^((?:19|20)\d\d)(\d\d)(\d\d)$/) || x.match(/^(\d\d)(\d\d)(\d\d)$/)) return day(m[1].length === 2 ? 2000 + +m[1] : +m[1], m[2] - 1, +m[3], 1);
+  // 16 augustus [2026]
+  if(/^\d{1,2}(e|ste|de)?$/.test(x) && dqMonth(nx) >= 0){
+    const mo = dqMonth(nx), d = parseInt(x), y = yearAfter(w[i + 2] || '');
+    return y ? day(y, mo, d, 3) : day(D(Y, mo, d) > today ? Y - 1 : Y, mo, d, 2, true);
+  }
+  // augustus [2026], zomer [2026]
+  const mo = dqMonth(x);
+  if(mo >= 0){
+    const y = yearAfter(nx); if(y) return month(y, mo, 2);
+    return month(mo > now.getMonth() ? Y - 1 : Y, mo, 1, true);
+  }
+  if(x in DQ_SEASONS){
+    const s = DQ_SEASONS[x]; let y = yearOf(nx); const n = y ? 2 : 1, guess = !y;
+    if(!y) y = D(Y, s, 1) > today ? Y - 1 : Y;
+    return {n, a: D(y, s, 1), b: D(y, s + 3, 1), t: x + ' ' + y, y: guess ? y : null};
+  }
+  const y = yearOf(x);
+  if(y && y >= 1980 && y <= Y + 1){
+    const mm = dqMonth(nx); if(mm >= 0) return month(y, mm, 2);
+    return {n: 1, a: D(y, 0, 1), b: D(y + 1, 0, 1), t: String(y)};
+  }
+  return null;
+}
+// Hele zoekopdracht: {from, to (seconden), rest, kind, text, guess} of null als er geen datum in staat.
+function dateQuery(q, now = new Date()){
+  const w = q.toLowerCase().replace(/[’‘`]/g, "'").replace(/(\d)\s*-\s+(?=\S)/g, '$1 tot ').split(/[\s,]+/).filter(Boolean);
+  // "16 tot 18 aug" en "16-18 aug" = "16 aug tot 18 aug"
+  for(let i = 0; i + 1 < w.length; i++){
+    const m = w[i].match(/^(\d{1,2})-(\d{1,2})$/);
+    if(m && dqMonth(w[i + 1]) >= 0){ w.splice(i, 1, m[1], 'tot', m[2]); break; }
+  }
+  for(let i = 0; i + 3 < w.length; i++)
+    if(/^\d{1,2}$/.test(w[i]) && ['tot', 't/m', 'tm', 'en'].includes(w[i + 1]) && /^\d{1,2}$/.test(w[i + 2]) && dqMonth(w[i + 3]) >= 0){ w.splice(i + 1, 0, w[i + 3]); break; }
+  for(let i = 0; i < w.length; i++){
+    const d = dqAt(w, i, now);
+    if(!d){
+      if(/^\d{1,2}$/.test(w[i]) && dqMonth(w[i + 1]) >= 0) return null;        // 31 februari bestaat niet
+      continue;
+    }
+    let s = i, e = i + d.n, a = d.a, b = d.b, text = d.t, guess = d.y || null;
+    const two = ['tot', 't/m', 'tm', '-'].includes(w[e]) || (w[e] === 'en' && w[i - 1] === 'tussen') ? dqAt(w, e + 1, now) : null;
+    if(two){
+      // "mei tot juli 2025": het jaar van het einde geldt ook voor het begin
+      if(d.y && !two.y){ const k = two.a.getFullYear() - a.getFullYear(); a = new Date(a.getFullYear() + k, a.getMonth(), a.getDate()); }
+      if(a > two.a) a = new Date(a.getFullYear() - 1, a.getMonth(), a.getDate());
+      b = two.b; e += 1 + two.n; guess = null;
+      const f = t => t.getDate() + ' ' + DQ_MONTHS[t.getMonth()] + ' ' + t.getFullYear();
+      text = f(a) + ' tot en met ' + f(new Date(b.getFullYear(), b.getMonth(), b.getDate() - 1));
+      if(['van', 'vanaf', 'tussen'].includes(w[s - 1])) s--;
+    } else if(['sinds', 'vanaf', 'na'].includes(w[s - 1])){
+      if(w[s - 1] === 'na') a = b;
+      text = w[s - 1] + ' ' + text; b = new Date(now.getFullYear() + 2, 0, 1); s--; guess = null;
+    } else if(w[s - 1] === 'voor'){
+      b = a; a = new Date(1980, 0, 1); text = 'voor ' + text; s--; guess = null;
+    }
+    while(s > 0 && ['in', 'op', 'van', 'uit', 'de', 'het', 'tijdens'].includes(w[s - 1])) s--;
+    let kind = '';
+    const rest = w.slice(0, s).concat(w.slice(e)).filter(x => { if(!kind && DQ_KINDS[x]){ kind = DQ_KINDS[x]; return false; } return true; });
+    if(a >= b) return null;
+    return {from: a / 1000, to: b / 1000, rest: rest.join(' '), kind, text, guess, words: w.slice(i, i + d.n).join(' '), all: w, at: i, n: d.n};
+  }
+  return null;
+}
+// Milde suggesties: niets onder SUGGEST_MIN letters, hoogstens SUGGEST_MAX, en alleen als elk woord het begin is
+// van een woord in de naam van een project of schijf. Eén regel boven de resultaten, geen lijst die openklapt.
+const SUGGEST_MIN = 5, SUGGEST_MAX = 3;
+let sugCache = null, sugTime = 0;
+async function suggestProjects(){
+  if(!sugCache || Date.now() - sugTime > 60000){
+    const l = await api('/api/projects');
+    if(Array.isArray(l)){ sugCache = l; sugTime = Date.now(); }
+  }
+  return sugCache || [];
+}
+async function suggest(text, dq){
+  const words = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if(words.join('').length < SUGGEST_MIN) return [];
+  const hit = name => { const w = name.toLowerCase().split(/[^\p{L}\p{N}]+/u); return words.every(x => w.some(y => y.startsWith(x))); };
+  const same = name => name.toLowerCase() === text.toLowerCase().trim();
+  const iso = t => { const d = new Date(t * 1000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const disks = dq ? [] : (S.disks || []).filter(d => hit(d.name)).map(d => ({disk: d.id, name: d.name}));
+  const projects = (await suggestProjects()).filter(p => p.present && !same(p.name) && hit(p.name) && (!dq || (p.pdate && p.pdate >= iso(dq.from) && p.pdate < iso(dq.to))))
+    .sort((a, b) => (b.pdate || '').localeCompare(a.pdate || '')).map(p => ({project: p.name_lc, name: p.name}));
+  return disks.concat(projects).slice(0, SUGGEST_MAX);
+}
+let searchT, searchSeq = 0;
 $('#q').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(doSearch, 180); });
 $('#q').addEventListener('keydown', e => { if(e.key === 'Escape'){ $('#q').value = ''; doSearch(); }});
 
 async function doSearch(){
   const q = $('#q').value.trim();
-  if(!q){ show(S.view); if(S.view === 'browse' && !S.disk) welcome(); else setM('main'); return; }
-  const r = await api(`/api/search?q=${encodeURIComponent(q)}`);
+  if(!q){ searchSeq++; show(S.view); if(S.view === 'browse' && !S.disk) welcome(); else setM('main'); return; }
+  const seq = ++searchSeq, dq = S.nameOnly === q ? null : dateQuery(q);
+  let r = null;
+  if(dq) r = await api(`/api/search?q=${encodeURIComponent(q)}&from=${dq.from}&to=${dq.to}&rest=${encodeURIComponent(dq.rest)}${dq.kind ? '&kind=' + dq.kind : ''}`);
+  const dated = !!(r && r.dated);                 // een oudere server kent de periode niet en zoekt enkel op naam
+  if(!r || (dq && !dated)) r = await api(`/api/search?q=${encodeURIComponent(q)}`);
+  if(seq !== searchSeq || !r || !r.results) return;         // intussen verder getypt
   const hidden = new Set(((await api('/api/disks')) || []).filter(d => otherMac(d)).map(d => d.name));
   if(hidden.size){ const n0 = r.results.length; r.results = r.results.filter(e => !hidden.has(e.disk_name)); r.total -= n0 - r.results.length; }
+  const sug = await suggest(dated ? dq.rest : q, dated ? dq : null);
+  if(seq !== searchSeq) return;
+  // "augustus" zonder jaar = de laatste; de twee jaren ervoor met één klik
+  const withYear = y => dq.all.slice(0, dq.at + dq.n).join(' ').replace(/^(.*?\d{1,2})([-/])(\d{1,2})$/, (m, a, s, b) => m + s + y) + (/\d[-/]\d/.test(dq.words) ? '' : ' ' + y) + (dq.at + dq.n < dq.all.length ? ' ' + dq.all.slice(dq.at + dq.n).join(' ') : '');
+  const what = dated ? `<div class="res-d">Periode: <b>${esc(dq.text)}</b>${dq.kind ? (dq.kind === 'image' ? ", alleen foto's" : ", alleen video's") : ''}${dq.rest ? `, met “${esc(dq.rest)}”` : ''}${
+    dq.guess ? [1, 2].map(k => `<a href="#" data-q="${esc(withYear(dq.guess - k))}">${dq.guess - k}</a>`).join('') : ''}<a href="#" data-name="1">Alleen op naam zoeken</a></div>` : '';
   show('search');
   setM('main');
   const el = $('#results');
-  el.innerHTML = `<div class="res-h">${num(r.total)} resultaten${r.total>r.results.length?` (eerste ${r.results.length} getoond)`:''} voor “<b style="color:var(--text)">${esc(q)}</b>”</div>
+  el.innerHTML = `<div class="res-h">${num(r.total)} resultaten${r.total>r.results.length?` (eerste ${r.results.length} getoond)`:''} voor “<b style="color:var(--text)">${esc(q)}</b>”${what}${
+      sug.length ? `<div class="res-s">Bedoel je ${sug.map((s, i) => `<button class="disktag" data-s="${i}" title="${s.disk != null ? 'Schijf openen' : 'Project tonen'}">${esc(s.name)}</button>`).join('')}</div>` : ''}</div>
     <table><thead><tr><th style="width:30%">Naam</th><th>Schijf</th><th>Project</th><th>Map</th><th>Grootte</th><th>Datum</th></tr></thead><tbody>${
       r.results.map(e => { const pr = projectOf(e); return `<tr class="r" data-id="${e.id}"><td><span style="display:inline-flex;gap:8px;align-items:center">${ICONS[e.kind]} ${esc(e.name)}</span></td>
       <td><span class="disktag">${esc(e.disk_name)}</span></td>
@@ -2666,6 +2855,8 @@ async function doSearch(){
       <td>${fmtBytes(e.size)}</td><td>${fmtDate(e.mtime)}</td></tr>`; }).join('')
     }</tbody></table>
     ${r.results.length?`<div style="padding:12px 14px;color:var(--dim)">${isMobile() ? 'Tik voor details' : 'Klik om details te zien · dubbelklik of Enter om de map te openen'}</div>`:'<div class="empty">Niets gevonden.</div>'}`;
+  el.querySelectorAll('.res-s button').forEach(b => b.onclick = () => { const s = sug[+b.dataset.s]; if(s.disk != null) openDisk(s.disk); else { projectInspector(s.project); if(isMobile()) setM('detail'); } });
+  el.querySelectorAll('.res-d a').forEach(a => a.onclick = ev => { ev.preventDefault(); if(a.dataset.name) S.nameOnly = q; else $('#q').value = a.dataset.q; doSearch(); });
   el.querySelectorAll('.ptag').forEach(t => t.onclick = ev => { ev.stopPropagation(); projectInspector(t.dataset.p.toLowerCase()); });
   el.querySelectorAll('tr.r').forEach(tr => {
     tr.onclick = async () => { el.querySelectorAll('tr.r').forEach(x=>x.classList.remove('sel')); tr.classList.add('sel'); await inspect(+tr.dataset.id); if(isMobile()) setM('detail'); };
@@ -3728,9 +3919,8 @@ const numSample = n => '2612345678'.slice(0, n || 5);
 // o: instellingen (date_format, sep, proj_name, num_prefix, num_len)
 function exampleName(o){
   const sep = o.sep || '_';
-  const nm = sep === '_' ? 'klant_project' : sep === ' - ' ? 'Klant - Project' : sep === '-' ? 'klant-project' : 'Klant Project';
   const lead = o.proj_name === 'number' ? (o.num_prefix || '') + numSample(o.num_len) : fmtProjDate(Date.now() / 1000, o.date_format || 'yymmdd');
-  return lead + sep + nm;
+  return lead + sep + 'projectnaam';
 }
 // regex voor een projectnummer zoals ingesteld (heel de waarde)
 function numberRx(o){
@@ -3773,6 +3963,7 @@ function obInit(path, extra){
     mac: p.mac || '',
     mode: 'alone', url: '', teamName: '', offline: true,
     autoIndex: p.autoIndex !== false, autoCard: p.autoCard !== false,
+    mhl: !!p.mhlAlways,
     date_format: t.date_format || 'yymmdd', sep: t.sep || '_', keep_years: t.keep_years || 0, share_macs: !!t.share_macs,
     proj_name: t.proj_name === 'number' ? 'number' : 'date', num_prefix: t.num_prefix || '', num_len: t.num_len || 0,
     accent: t.accent || '', accent_text: t.accent_text || '', bg: t.bg || '',
@@ -3982,6 +4173,7 @@ const OB_STEP = {
       <p class="sub">Deze instellingen gelden alleen voor jou.</p>
       ${tog('obAutoIndex', OB.autoIndex, 'Schijven automatisch inlezen', 'Een schijf die je aansluit, wordt meteen bijgewerkt in de catalogus.')}
       ${tog('obAutoCard', OB.autoCard, 'Kaarten automatisch tonen', 'Steek je een kaart van een camera in, dan zie je meteen wat er al gebackupt is.')}
+      ${'mhlAlways' in obPrefs() ? tog('obMhl', OB.mhl, 'Controlebestand bij elke kopie', 'Zet bij elke kopie een MHL-bestand tussen je beelden, als bewijs. Uit: Free Space bewaart de controlegetallen in de catalogus, en je maakt het bestand later wanneer je het nodig hebt.') : ''}
       ${OB.mode === 'team' ? tog('obOffline', OB.offline, 'Ook zonder verbinding', 'Er blijft een kopie van de catalogus op deze Mac, zodat je ook onderweg kan zoeken. Wijzigingen gaan door zodra je terug verbonden bent.') : ''}`
       + obNav('Verder');
   },
@@ -4185,6 +4377,7 @@ const OB_WIRE = {
     $('#obNext').onclick = () => {
       OB.autoIndex = $('#obAutoIndex').checked;
       OB.autoCard = $('#obAutoCard').checked;
+      if($('#obMhl')) OB.mhl = $('#obMhl').checked;
       if($('#obOffline')) OB.offline = $('#obOffline').checked;
       obGo(1);
     };
@@ -4280,7 +4473,7 @@ function obPickResult(r){
   if(r.kind === '_project'){
     // naam en mappen van een bestaand project overnemen
     const l = learnName(r.name || '');
-    if(!l){ obMsg(`${r.name} begint niet met een datum of een projectnummer. Kies een projectmap, bv. 26123_klant of 261210_klant.`, 'err'); return; }
+    if(!l){ obMsg(`${r.name} begint niet met een datum of een projectnummer. Kies een projectmap, bv. 26123_projectnaam of 261210_projectnaam.`, 'err'); return; }
     Object.assign(OB, {proj_name: l.proj_name});
     if(l.proj_name === 'number') Object.assign(OB, {num_prefix: l.num_prefix, num_len: l.num_len});
     else OB.date_format = l.date_format;
@@ -4325,7 +4518,7 @@ async function obFinish(skipped){
   const join = OB.path === 'join';
   appPost({cmd: 'obDone', skipped: !!skipped, join, mode: join ? 'team' : OB.mode, url: OB.url,
            catalogName: (join ? ((OB.probe && OB.probe.team && OB.probe.team.team_name) || OB.teamName) : OB.teamName) || (OB.mode === 'team' || join ? 'Team' : 'Mijn schijven'),
-           offline: OB.offline, user: OB.user, mac: OB.mac, autoIndex: OB.autoIndex, autoCard: OB.autoCard,
+           offline: OB.offline, user: OB.user, mac: OB.mac, autoIndex: OB.autoIndex, autoCard: OB.autoCard, mhlAlways: OB.mhl,
            team: (skipped || join) ? null : obTeamSettings(),
            apply: join ? (OB.probe && OB.probe.team) : (skipped ? null : obTeamSettings())});
   obClose();
@@ -4344,6 +4537,15 @@ async function obSaveEdit(){
 
 // ---------------------------------------------------------------- start
 $('#ftTeam').onclick = e => { e.preventDefault(); obEdit(); };
+// Steunen: alleen als je er zelf op klikt, nooit een venster dat vanzelf verschijnt
+$('#ftSteun').onclick = e => {
+  e.preventDefault();
+  modal(`<h2>Steun Free Space</h2>
+    <p>Free Space is gratis en blijft gratis, want niet elk handig programma moet een abonnement zijn. Gebruik je het veel? Met een gift help je mee aan nieuwe functies en updates.</p>
+    <p style="color:var(--dim);font-size:12px">Eén keer of elke maand, je kiest zelf het bedrag. Doneren gaat via GitHub, je hebt er een gratis account voor nodig.</p>
+    <div class="actions"><button class="btn" onclick="closeModal()">Sluiten</button>
+      <a class="btn primary" href="https://github.com/sponsors/fred-raket?frequency=one-time" target="_blank" rel="noopener" style="text-decoration:none" onclick="closeModal()">Doneren</a></div>`);
+};
 // logo linksboven: terug naar de startpagina
 function goHome(){ closeModal(); $('#q').value = ''; welcome(); }
 $('#logoHome').onclick = goHome;

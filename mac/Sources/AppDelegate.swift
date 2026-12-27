@@ -682,6 +682,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleMhl() {
         Prefs.mhlAlways.toggle()
         appLog("MHL-bestand bij elke kopie: \(Prefs.mhlAlways)")
+        main.pushMounted()          // het vinkje in de kopieervensters begint op deze keuze
     }
 
     @objc private func setDiskCatalog(_ sender: NSMenuItem) {

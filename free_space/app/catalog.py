@@ -160,6 +160,7 @@ def connect():
     # Indexen voor snelheid
     con.execute("CREATE INDEX IF NOT EXISTS ix_entries_parent ON entries(parent_id)")
     con.execute("CREATE INDEX IF NOT EXISTS ix_entries_disk_path ON entries(disk_id, path)")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_mtime ON entries(mtime) WHERE is_dir=0")      # zoeken op datum
     con.execute("CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT, ts REAL)")
     con.executescript("""
     CREATE TABLE IF NOT EXISTS stage(

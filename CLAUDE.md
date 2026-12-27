@@ -61,7 +61,7 @@ Bij een nieuwe versie samen ophogen:
 Laatste release: v1.2.1.
 Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
-cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Space.app" dmg/ && ln -sf /Applications dmg/Applications && hdiutil create -volname "Free Space" -srcfolder dmg -ov -format UDZO ~/Desktop/FreeSpace-mac.dmg && rm -rf dmg
+BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 ```
 `build.sh` test alleen de Python van de eigen architectuur (de Intel-Python starten op een M-Mac roept Rosetta op).
 
@@ -99,19 +99,30 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - Hele kaart met Wrangle GETEST door Fred op 23 december 2026: EOS_DIGITAL, 719 bestanden, 30,8 GB naar T9 en Mac, byte per byte gelijk.
 - GEBOUWD 23 december 2026 (1.2.0): echte vrije plaats (`freeOf`, `volOf`, `hiddenOf` in de pagina, `disks.free` uit het laatste inlezen) en projectdatum van de oudste opname in een map of kaart (`firstShot` > `/api/first_shot`).
 - GEBOUWD (1.1.1): "Plaats kiezen" bij Nieuw project als blad (`Offload.newProject`, `reachableWithoutWaiting`).
-- Twee mappen vergelijken: bovenaan links en rechts is niet duidelijk welke map en welke schijf het is (Fred, 10 december 2026). Nu één kleine grijze regel `disk_name · kind · path` in `head()` van `renderCompare`. Beter: per kant een duidelijke kop met mapnaam groot, schijf (en "niet in de catalogus" bij een map uit Finder) eronder, eventueel "Links"/"Rechts" of A/B, en het volledige pad als tooltip.
+- GEBOUWD 24 december 2026 (na 1.2.1, niet uitgebracht): Twee mappen vergelijken met namen in plaats van links/rechts (`fcNames` in de pagina; koppen in `head()` van `renderCompare`).
 
 - GEBOUWD (niet getest door Fred): stoppen bij uitwerpen (`Eject.swift`, `EjectGuard`: DiskArbitration-goedkeuring bij elk uitwerpen, stopt inlezen/miniaturen/kaart op die schijf, wacht hoogstens 3 s). Getest met een schijfkopie en `diskutil unmount`.
 - Bij het inladen van een kaart ook sorteren kunnen, bv. nieuwste bestanden eerst (Fred, 11 december 2026). Nu blijven kaarten altijd op opnametijd (oudste eerst), zonder keuze.
 - Venster "nieuwe schijf" (`newDiskDialog`, `runModal` in `Jobs.runVolume`) blokkeert de hele rij: op een andere Mac wachtte het 16 uur, intussen werd niets ingelezen (11 december 2026). Venster altijd vooraan, andere schijven intussen laten inlezen, na "Nu niet" een tijd niet meer vragen. Ook: logtekst "inlezen gestart (via Home Assistant)" bij een catalogus alleen op de Mac klopt niet.
 
 - GEBOUWD 27 december 2026 (na 1.2.1, niet uitgebracht, niet getest door Fred in de app): niets te selecteren op een kaart. In WKWebView lopen beeld en kliks uiteen als `#cols` in code verschoven wordt terwijl de trackpad nog veegt. `renderCols` schuift nu alleen bij een andere map (`dataset.here`), één keer, op een vers `#cols`-element; anders blijft `scrollLeft` staan. Nooit `scrollLeft` of `scrollIntoView` op `#cols` bij het verversen. Nagebootst in een testvenster met veegbewegingen.
+- GEBOUWD 27 december 2026 (na 1.2.1, niet uitgebracht, niet getest door Fred in de app): zoeken op datum. `dateQuery` in de pagina leest de periode ("vestrock augustus", "gisteren", "mei tot juli"), `search_dated` in `server.py` zoekt (`/api/search?from=&to=&rest=`, antwoord `dated: true`; een oudere server negeert dat en de pagina zoekt dan op naam). Index `ix_mtime`. Volgende stap als Fred het vraagt: camera en lens.
+- GEBOUWD 27 december 2026 (idem): installatievenster van de dmg (`mac/dmg.sh`, `mac/dmg/`: `achtergrond.swift`, `instellingen.py`, echte afdrukken van macOS 26 `melding.png` en `instelling.png`), via dmgbuild in een tijdelijke venv; ook in `release.yml`, daar nog niet gedraaid. Geen `pBBk`-bladwijzer schrijven (dan toont Finder op macOS 26 de achtergrond niet); namen onder de iconen zijn altijd zwart, daarom het lichte vlakje. Engelse regels in een eigen kleur.
+- GEBOUWD 25 december 2026 (na 1.2.1, niet uitgebracht, niet getest door Fred in de app): controlebestand (MHL) kiezen. Vraag in het welkomstscherm (stap `personal`, `obMhl` > `Prefs.mhlAlways`) en een vinkje per kopie in Nieuw project, Toevoegen aan project en eigen bestemming (`mhlSelect`/`mhlVal`, `target.mhl`, `run(mhl:)`). Slepen, plakken en vergelijken volgen de standaardkeuze. Niet bij een hele kaart (Wrangle zet altijd `ascmhl`). Getest met echte kopieën in een testapp, zonder backup.
 
 ## Gevraagd door nieuwe gebruikers (december 2026, nog niet gebouwd)
 
 - Projectnaam met projectnummer: GEBOUWD (in 1.1.1, nog niet getest door Fred). Teaminstellingen `proj_name` ("date"/"number"), `num_prefix`, `num_len`; `number_rx`/`project_dater`/`scan_projects` in `catalog.py`; in de pagina `learnName`, `exampleName(o)`, `isProject`, venster Nieuw project; "Toon een bestaande projectmap…" via `obPick` met kind `_project` (`Welcome.swift`, nu als blad). Een andere instelling scant alle schijven stil opnieuw.
 - In de mediamap een submap per camera: GEBOUWD in 1.1.1 (niet getest door Fred). `CameraID.swift` leest de camera per bestand (foto: ImageIO TIFF Model + EXIF BodySerialNumber; video: AVFoundation alle metadataformaten, Canon `uiso/manu`/`modl` als data, Canon-serienummer uit de eerste 64 KB na `CNCV`; Sony `M01.XML`; RED cameraletter). `Sorter`: map = model, + laatste 4 cijfers serienummer als er van hetzelfde model meerdere zijn; onleesbaar = naam van de kaart. Instelling per soort: `templates[k].per_camera` (vakje bij "Bestanden van de kaart komen in"); de pagina stuurt `perCamera` (nieuw project) of `medias`/`camMedias` (bestaand project). Nog niet: eigen naam per camera geven, per dag/kaart. Getest op Canon R6 III CR3/JPG/MP4; Nikon, DJI, Sony niet getest.
 - Huisstijl: zie hieronder, ook gevraagd.
+
+## Binnenkort (Fred, 27 december 2026: "onthou", nog niet beginnen)
+
+- App in het Engels: nu is alles Nederlands (`index.html`, Swift-vensters en menu's, welkomstscherm, meldingen, handleiding). Voorstel: taal van de Mac/browser volgen, met een keuze in de instellingen; ook Engelse datumwoorden in `dateQuery` ("yesterday", "last week"). Installatievenster en README zijn al tweetalig.
+- Zoekbalk een beetje zoals Apple Foto's. Voorstel (nog met Fred te bekijken): suggesties tijdens het typen (projecten, schijven, periodes, soort bestand, later camera en lens), gekozen suggesties als blokje in de zoekbalk die je kan combineren en wegklikken, recente zoekopdrachten, resultaten in groepen met miniaturen. Bouwt voort op `dateQuery` en `search_dated`.
+  - GEBOUWD 27 december 2026: de milde suggesties (`suggest` in de pagina, `SUGGEST_MIN` 5, `SUGGEST_MAX` 3; één regel boven de resultaten). De rest nog niet.
+  - Suggesties heel mild (Fred, 27 december 2026: "geen spam"): niets bij een paar letters, pas als er een duidelijk woord staat (bv. "bureau"). Voorstel: pas vanaf ongeveer 5 letters (alleen het aantal letters telt, niet wachten op een pauze in het typen: beslist door Fred), hoogstens 3, alleen bij een sterke overeenkomst, nooit over de resultaten heen; niets passends = niets tonen.
+- Zoeken op plaats (gevraagd 27 december 2026, nog niet beginnen): "hulst" vindt ook foto's en dronebeelden die daar gemaakt zijn, op GPS. Mappen en projecten met "hulst" in de naam altijd eerst, daarna pas de beelden op plaats. Alleen de getypte plaatsnaam naar internet (en het antwoord bewaren), nooit de coördinaten van de beelden. DJI-foto's (Mavic 3 Pro) hebben GPS in de EXIF.
 
 ## Ideeën voor later (niet beginnen zonder dat Fred het vraagt)
 

@@ -357,6 +357,65 @@ def search(q, kind, disk_id, limit=300):
     return {"results": [entry_dict(r) for r in rows], "total": min(total, 2000), "more": total > 2000}
 
 
+def _like(t):
+    return "%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def search_dated(q, kind, disk_id, t0, t1, rest, limit=300):
+    """Zoeken op een periode [t0, t1). De pagina leest de datum uit wat je typt ("vestrock augustus") en stuurt
+    de periode apart; rest = de andere woorden, die mogen overal in het pad staan (dus ook in de naam van het project).
+    Eerst de projecten uit die periode, dan wat op naam overeenkomt, dan de bestanden, nieuwste eerst."""
+    cols = ("e.id,e.disk_id,e.parent_id,e.name,e.path,e.is_dir,e.size,e.mtime,e.ext,e.child_count,"
+            "e.duration,e.width,e.height,e.codec,e.fps, d.name AS disk_name ")
+    terms = [t for t in rest.lower().split() if t]
+    exts = {"video": catalog.VIDEO_EXT, "audio": catalog.AUDIO_EXT, "image": catalog.IMAGE_EXT,
+            "project": catalog.PROJECT_EXT}.get(kind)
+    more, margs = "", []
+    for t in terms:
+        more += " AND e.path LIKE ? ESCAPE '\\'"
+        margs.append(_like(t))
+    if disk_id:
+        more += " AND e.disk_id=?"
+        margs.append(int(disk_id))
+    out, seen, total = [], set(), 0
+
+    def add(rows, n):
+        for r in rows:
+            if n > 0 and r["id"] not in seen:
+                seen.add(r["id"])
+                out.append(entry_dict(r))
+                n -= 1
+
+    if not exts:
+        d0 = datetime.date.fromtimestamp(t0 + 43200).isoformat()        # midden op de dag: klopt ook als de server
+        d1 = datetime.date.fromtimestamp(t1 - 43200).isoformat()        # in een andere tijdzone staat
+        rows = con.execute(f"SELECT {cols} FROM projects p JOIN entries e ON e.disk_id=p.disk_id AND e.path=p.path "
+                           "JOIN disks d ON d.id=e.disk_id WHERE p.present=1 AND e.is_dir=1 AND p.pdate BETWEEN ? AND ?"
+                           f"{more} ORDER BY p.pdate DESC, e.name COLLATE NOCASE LIMIT 2001", [d0, d1] + margs).fetchall()
+        total += len(rows)
+        add(rows, 100)
+    names = search(q, kind, disk_id, 100)
+    total += names["total"]
+    for e in names["results"]:
+        if e["id"] in seen:
+            total -= 1
+        else:
+            seen.add(e["id"])
+            out.append(e)
+    if kind != "folder":
+        w = "e.is_dir=0 AND e.mtime>=? AND e.mtime<?" + more
+        a = [t0, t1] + margs
+        if exts:
+            w += f" AND e.ext IN ({','.join('?' * len(exts))})"
+            a += sorted(exts)
+        rows = con.execute(f"SELECT {cols} FROM entries e JOIN disks d ON d.id=e.disk_id WHERE {w} "
+                           "ORDER BY e.mtime DESC LIMIT ?", a + [limit]).fetchall()
+        total += con.execute(f"SELECT COUNT(*) FROM (SELECT 1 FROM entries e WHERE {w} LIMIT 2001)", a).fetchone()[0]
+        total -= sum(1 for r in rows if r["id"] in seen)
+        add(rows, limit - len(out))
+    return {"results": out, "total": min(total, 2000), "more": total > 2000, "dated": True}
+
+
 def wipe_check(disk_id):
     """Welke bestanden staan alleen op deze schijf? (op basis van naam + grootte)"""
     total = con.execute("SELECT COUNT(*) FROM entries WHERE disk_id=? AND is_dir=0", (disk_id,)).fetchone()[0]
@@ -821,6 +880,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/entry":
             return self.send_json(file_detail(int(q["id"])))
         if p == "/api/search":
+            if q.get("from") and q.get("to"):
+                try:
+                    t0, t1 = float(q["from"]), float(q["to"])
+                    if not (-2e9 < t0 < t1 < 2e10):
+                        raise ValueError
+                except ValueError:
+                    return self.send_json({"error": "Ongeldige periode"}, 400)
+                return self.send_json(search_dated(q.get("q", ""), q.get("kind", ""), q.get("disk"), t0, t1, q.get("rest", "")))
             return self.send_json(search(q.get("q", ""), q.get("kind", ""), q.get("disk")))
         if p == "/api/wipecheck":
             return self.send_json(wipe_check(int(q["disk"])))

@@ -113,7 +113,7 @@ final class Offload {
                 break
             }
             run(urls, title: target["name"] as? String ?? proj.lastPathComponent, rescan: Offload.volumeRoot(vol), mhlRoot: media,
-                backup: target["backup"] as? String, perCamera: perCamera) { _ in media }
+                backup: target["backup"] as? String, perCamera: perCamera, mhl: target["mhl"] as? Bool) { _ in media }
         case "new":
             guard let folder = target["folder"] as? String else { return }
             if target["placed"] as? Bool == true {
@@ -157,7 +157,7 @@ final class Offload {
             let base = URL(fileURLWithPath: d.path, isDirectory: true)
             let name = (target["name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             // per opnamedag een map: 260815_Italië (of alleen 260815)
-            run(urls, title: d.name, rescan: Offload.volumeRoot(base), mhlRoot: base) { file in
+            run(urls, title: d.name, rescan: Offload.volumeRoot(base), mhlRoot: base, mhl: target["mhl"] as? Bool) { file in
                 let day = Offload.yymmdd(file.mtime)
                 return base.appendingPathComponent(name.isEmpty ? day : "\(day)_\(name)", isDirectory: true)
             }
@@ -312,7 +312,7 @@ final class Offload {
             bkName = Offload.volumeRoot(b).map { Jobs.volumeName($0) } ?? (Prefs.macName ?? "deze Mac")
         }
         run(urls, title: folder, rescan: rescan, mhlRoot: media, backup: bkName, backupPair: pair,
-            perCamera: target["perCamera"] as? Bool == true) { _ in media }
+            perCamera: target["perCamera"] as? Bool == true, mhl: target["mhl"] as? Bool) { _ in media }
     }
 
     /// Kan het Finder-venster hier beginnen zonder te wachten? Op deze Mac, of op een schijf die nu
@@ -530,8 +530,9 @@ final class Offload {
     }
 
     private func run(_ urls: [URL], title: String, rescan: URL?, mhlRoot: URL, keepAll: Bool = false, backup: String? = nil, backupPair: (main: URL, backup: URL)? = nil,
-                     moveAfter: Bool = false, perCamera: Bool = false, destFor baseDest: @escaping (FileInfo) -> URL) {
+                     moveAfter: Bool = false, perCamera: Bool = false, mhl: Bool? = nil, destFor baseDest: @escaping (FileInfo) -> URL) {
         cancelFlag = false
+        let withMHL = mhl ?? Prefs.mhlAlways      // vinkje in het venster, anders de standaardkeuze
         let win: CopyProgressWindow = Thread.isMainThread ? CopyProgressWindow.open(title: title)
             : DispatchQueue.main.sync { CopyProgressWindow.open(title: title) }
         queue.async {
@@ -791,7 +792,7 @@ final class Offload {
                 }
             }
             // de controlegetallen gaan naar de catalogus; een .mhl-bestand alleen als dat aangezet is
-            if !hashes.isEmpty && Prefs.mhlAlways { Offload.writeMHL(hashes, root: mhlRoot, title: title) }
+            if !hashes.isEmpty && withMHL { Offload.writeMHL(hashes, root: mhlRoot, title: title) }
             // backup: van de eerste kopie (sneller dan de kaart, en de kaart is al vrij), met hetzelfde controlegetal
             var bkCopied = 0, bkSkipped = 0, bkFailed: [String] = []
             if backupRoot != nil && (!bkReady.isEmpty || !(self.cancelFlag || win.stopped)) {
@@ -844,7 +845,7 @@ final class Offload {
                         appLog("Backup mislukt: \(f.to.path): \(error)")
                     }
                 }
-                if !hashes.isEmpty && Prefs.mhlAlways, let bm = mirror(mhlRoot) { Offload.writeMHL(hashes, root: bm, title: title) }
+                if !hashes.isEmpty && withMHL, let bm = mirror(mhlRoot) { Offload.writeMHL(hashes, root: bm, title: title) }
                 appLog("Backup naar \(bkName ?? ""): \(bkCopied) gekopieerd, \(bkSkipped) al aanwezig, \(bkFailed.count) mislukt")
             }
             Staging.clean(ready.dirs)       // alles staat op zijn plek
