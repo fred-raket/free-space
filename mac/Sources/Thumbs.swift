@@ -241,16 +241,18 @@ enum CameraRating {
     static let photoExt: Set<String> = ["cr3", "cr2", "crw", "jpg", "jpeg", "heic", "hif", "arw", "nef", "nrw", "raf", "orf", "rw2", "dng"]
     private static let rx = try! NSRegularExpression(pattern: "xmp:Rating(?:>|=\"|='|\\s*=\\s*\")\\s*(-?[0-9])")
 
-    /// (sterren, beveiligd). Sterren: -1 = afgekeurd, 0 = geen.
-    static func read(_ url: URL) -> (Int, Bool) {
+    /// (sterren, beveiligd). Sterren: -1 = afgekeurd, 0 = geen. nil = niet te lezen (bv. kaart eruit): dan weten we niets.
+    static func read(_ url: URL) -> (Int, Bool)? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
         let locked = !FileManager.default.isWritableFile(atPath: url.path)
             || ((try? url.resourceValues(forKeys: [.isUserImmutableKey]).isUserImmutable) ?? false) == true
-        guard let h = try? FileHandle(forReadingFrom: url) else { return (0, locked) }
-        defer { try? h.close() }
         // eerst 128 KB (bij de R6 staat het binnen 50 KB), anders tot 2 MB
         var data = Data()
         for step in [128 * 1024, 1920 * 1024] {
-            guard let more = try? h.read(upToCount: step), !more.isEmpty else { break }
+            let more: Data
+            do { more = try h.read(upToCount: step) ?? Data() } catch { return nil }
+            if more.isEmpty { break }
             data.append(more)
             let s = String(decoding: data, as: UTF8.self)
             if let m = rx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
@@ -264,22 +266,31 @@ enum CameraRating {
     /// Alle foto's van een kaart lezen en de sterren naar de catalogus(sen) sturen.
     static func send(_ root: URL, entries: [Entry], to targets: [URL], cancelled: () -> Bool) {
         var rows: [[Any]] = []
-        var stars = 0, locks = 0
+        var stars = 0, locks = 0, unread = 0
         for e in entries where !e.isDir {
             if cancelled() { return }
             let ext = (e.name as NSString).pathExtension.lowercased()
             let isVideo = CardCheck.videoExt.contains(ext)
             guard photoExt.contains(ext) || isVideo else { continue }
             let url = root.appendingPathComponent(String(e.rel.drop(while: { $0 == "/" })))
-            let (r, l): (Int, Bool) = isVideo
-                ? (0, !FileManager.default.isWritableFile(atPath: url.path))       // video: alleen het sleuteltje
+            let got: (Int, Bool)? = isVideo
+                ? (FileManager.default.fileExists(atPath: url.path) ? (0, !FileManager.default.isWritableFile(atPath: url.path)) : nil)   // video: alleen het sleuteltje
                 : autoreleasepool { read(url) }
-            if r != 0 || l {
-                rows.append([e.name, e.size, r, l])
-                if r > 0 { stars += 1 }
-                if l { locks += 1 }
+            guard let (r, l) = got else {
+                unread += 1
+                if !FileManager.default.fileExists(atPath: root.path) {
+                    // kaart eruit: niets doorsturen, anders wissen we de sterren die al in de catalogus staan
+                    appLog("Kaart \(root.lastPathComponent): sterren lezen gestopt, de kaart is niet meer bereikbaar")
+                    return
+                }
+                continue
             }
+            // ook "geen ster, niet beveiligd" doorgeven: zo verdwijnt wat in de camera weggehaald is
+            rows.append([e.name, e.size, r, l])
+            if r > 0 { stars += 1 }
+            if l { locks += 1 }
         }
+        if unread > 0 { appLog("Kaart \(root.lastPathComponent): \(unread) bestanden niet leesbaar, sterren daarvan overgeslagen") }
         appLog("Kaart \(root.lastPathComponent): \(stars) foto's met sterren, \(locks) beveiligd")
         guard !rows.isEmpty else { return }
         for t in targets { _ = try? API.post(t, "api/ratings", ["items": rows]) }

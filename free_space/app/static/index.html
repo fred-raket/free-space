@@ -898,6 +898,7 @@ function renderHome(){
   tiles += tile('hrec', HOME_ICONS.recent, 'Recent', 'Laatste projecten, nieuwste bovenaan', '');
   tiles += tile('hold', HOME_ICONS.sleep, 'Lang niet gezien', 'Schijven die al 3 maanden niet ingelezen zijn', old.length ? `${old.length} ${old.length === 1 ? 'schijf' : 'schijven'}` : 'Geen');
   tiles += tile('hdel', HOME_ICONS.trash, 'Mag weg', 'Projecten waarvan de bewaartermijn voorbij is', S.deletable && S.deletable.length ? `<span style="color:var(--warn)">${S.deletable.length} · ${fmtBytes(S.deletable.reduce((a, x) => a + x.size, 0))}</span>` : 'Niets');
+  delete $('#cols').dataset.here;
   $('#cols').innerHTML = `<div class="home">
     <h1>Lost in space?</h1>
     <p class="hlead">${ds.length ? 'Zoek een bestand, map, project of schijf' : 'De catalogus is nog leeg. Sluit een schijf aan en klik rechtsboven op Schijf indexeren.'}</p>
@@ -1520,11 +1521,17 @@ setInterval(async () => {
 }, 8000);
 
 function renderCols(){
-  const c = $('#cols');
+  // Zelfde mappen open (verversen, filter, beeldjes): de lijst blijft zijwaarts staan waar ze stond.
+  // Andere map: een vers element. Schuiven terwijl de trackpad nog veegt laat in WebKit (de Mac-app) het beeld
+  // op een andere plaats staan dan de kliks: dan lijkt niets te selecteren, of je klikt een andere map aan.
+  let c = $('#cols');
+  const here = JSON.stringify([S.disk ? S.disk.name : '', S.focusCol ?? 0, S.columns.map((col, i) => i ? ((S.columns[i - 1].items || []).find(x => x.id === S.columns[i - 1].sel) || {}).path || col.parent : '/')]);
+  const moved = c.dataset.here !== here;
   const n = S.columns.length;
   // scrollpositie per kolom bewaren (bv. bij Shift+klik onderaan een lange kaart)
   const keep = {};
   c.querySelectorAll('.col[data-p]').forEach(el => { keep[el.dataset.i + ':' + el.dataset.p] = el.scrollTop; });
+  if(moved){ const old = c; c = old.cloneNode(false); c.dataset.here = here; old.replaceWith(c); }
   c.innerHTML = S.columns.map((col, i) => `<div class="col${i===n-1?' last':''}" data-i="${i}" data-p="${col.parent}" style="width:${colWidth(i)}px">${colHtml(col)}</div>${i===n-1 ? '' : `<div class="grip" data-i="${i}" title="Sleep om de kolom breder of smaller te maken. Dubbelklik: passend maken. Met Option (alt): alle kolommen."></div>`}`).join('');
   c.querySelectorAll('.grip').forEach(g => initGrip(g, +g.dataset.i));
   c.querySelectorAll('.col[data-p]').forEach(el => { const t = keep[el.dataset.i + ':' + el.dataset.p]; if(t) el.scrollTop = t; });
@@ -1538,10 +1545,16 @@ function renderCols(){
       if(S.msel && S.msel.col === i && S.msel.ids.has(+r.dataset.id)) r.classList.add('msel');
     });
   });
-  c.scrollLeft = c.scrollWidth;
   renderCrumbs();
-  const selEl = c.querySelector(`.col[data-i="${S.focusCol ?? 0}"] .row.sel`);
-  if(selEl) selEl.scrollIntoView({block:'nearest'});
+  const selEl = c.querySelector(`.col[data-i="${S.focusCol ?? 0}"] .row.sel`), k = selEl && selEl.closest('.col');
+  if(moved){       // één keer schuiven: naar rechts, maar de gekozen rij blijft in beeld
+    const max = c.scrollWidth - c.clientWidth, base = c.getBoundingClientRect().left - c.scrollLeft;
+    c.scrollLeft = k ? Math.min(max, Math.max(0, selEl.getBoundingClientRect().left - base)) : max;
+  }
+  if(k){
+    const a = selEl.getBoundingClientRect(), b = k.getBoundingClientRect();
+    if(a.top < b.top) k.scrollTop -= b.top - a.top; else if(a.bottom > b.bottom) k.scrollTop += a.bottom - b.bottom;
+  }
 }
 
 // ---------------------------------------------------------------- slepen (Mac-app)

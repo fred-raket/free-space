@@ -1,5 +1,14 @@
 # Wat er veranderd is
 
+## Volgende versie
+
+- **Selecteren lukt weer altijd in de Mac-app.** Soms leek er niets te selecteren op een kaart, of koos je een andere map dan je aanklikte.
+  - **Waarom:** ververste de lijst (kaart inlezen, beeldjes, sterren) terwijl je zijwaarts veegde, dan toonde macOS de kolommen op een andere plaats dan waar je kliks landden. Nu blijft de lijst bij het verversen staan waar je was.
+
+- **Sterren verdwijnen niet meer als je de kaart te vroeg uittrekt.** Haalde je een kaart eruit terwijl Free Space de sterren las, dan stonden alle foto's daarna zonder ster en als beveiligd in de catalogus.
+  - **Waarom:** een foto die niet meer te lezen was, telde als "geen ster, beveiligd". Nu wordt er dan niets aangepast.
+  - Haal je in de camera een ster of beveiliging weg, dan verdwijnt die nu ook in de catalogus als je de kaart opnieuw inleest.
+
 ## 1.2.1
 
 - **Free Space loopt niet meer vast bij mappen met veel foto's of video's.** Dat gebeurde vooral bij het kiezen van een map (twee mappen vergelijken, een plaats kiezen) terwijl er nog veel miniaturen gemaakt werden.

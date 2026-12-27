@@ -105,6 +105,8 @@ cd mac && BUNDLE_PYTHON=1 bash build.sh && mkdir -p dmg && cp -R "build/Free Spa
 - Bij het inladen van een kaart ook sorteren kunnen, bv. nieuwste bestanden eerst (Fred, 11 december 2026). Nu blijven kaarten altijd op opnametijd (oudste eerst), zonder keuze.
 - Venster "nieuwe schijf" (`newDiskDialog`, `runModal` in `Jobs.runVolume`) blokkeert de hele rij: op een andere Mac wachtte het 16 uur, intussen werd niets ingelezen (11 december 2026). Venster altijd vooraan, andere schijven intussen laten inlezen, na "Nu niet" een tijd niet meer vragen. Ook: logtekst "inlezen gestart (via Home Assistant)" bij een catalogus alleen op de Mac klopt niet.
 
+- GEBOUWD 27 december 2026 (na 1.2.1, niet uitgebracht, niet getest door Fred in de app): niets te selecteren op een kaart. In WKWebView lopen beeld en kliks uiteen als `#cols` in code verschoven wordt terwijl de trackpad nog veegt. `renderCols` schuift nu alleen bij een andere map (`dataset.here`), één keer, op een vers `#cols`-element; anders blijft `scrollLeft` staan. Nooit `scrollLeft` of `scrollIntoView` op `#cols` bij het verversen. Nagebootst in een testvenster met veegbewegingen.
+
 ## Gevraagd door nieuwe gebruikers (december 2026, nog niet gebouwd)
 
 - Projectnaam met projectnummer: GEBOUWD (in 1.1.1, nog niet getest door Fred). Teaminstellingen `proj_name` ("date"/"number"), `num_prefix`, `num_len`; `number_rx`/`project_dater`/`scan_projects` in `catalog.py`; in de pagina `learnName`, `exampleName(o)`, `isProject`, venster Nieuw project; "Toon een bestaande projectmap…" via `obPick` met kind `_project` (`Welcome.swift`, nu als blad). Een andere instelling scant alle schijven stil opnieuw.
