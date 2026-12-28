@@ -253,6 +253,8 @@ class App:
         if not self.ready.wait(30) or self.quitting:
             return
         self.window.show()
+        if self.sharing:
+            self.sharing.window(True)
         hwnd = self.window.native.Handle.ToInt64()
         u = ctypes.windll.user32
         if u.IsIconic(ctypes.c_void_p(hwnd)):
@@ -268,6 +270,8 @@ class App:
 
     def _hide(self):
         self.window.hide()
+        if self.sharing:
+            threading.Thread(target=self.sharing.window, args=(False,), daemon=True).start()
         if not prefs.get("told_hidden"):
             save_settings(told_hidden=True)
             self.tray.notify("Free Space blijft klaarstaan bij de klok. Helemaal stoppen kan met een rechtse klik op het icoon.", "Free Space")
@@ -520,7 +524,12 @@ class App:
         return not stop.is_set()
 
     # -------------------------------------------------------- sturen en ontvangen
-    def make_sharing(self):
+    @staticmethod
+    def receive_mode():
+        m = prefs.get("receive")
+        return m if m in sharing.MODES else "always" if m is True else "open"
+
+    def make_sharing(self, window):
         def push(state):
             if self.ready.is_set() and not self.quitting:
                 self.js("winSend", state)
@@ -529,11 +538,12 @@ class App:
             if not self.window.native.Visible or ctypes.windll.user32.IsIconic(ctypes.c_void_p(self.window.native.Handle.ToInt64())):
                 self.tray.notify(text, "Free Space")
         self.sharing = sharing.Sharing(os.path.join(DATA, "toestel"), prefs.get("mac") or socket.gethostname(), push, self.show, notify,
-                                       receive=bool(prefs.get("receive")))
+                                       mode=self.receive_mode(), window=window)
 
-    def set_receive(self, yes):
-        save_settings(receive=yes)
-        self.sharing.set_receive(yes)
+    def set_receive(self, mode):
+        if mode in sharing.MODES:
+            save_settings(receive=mode)
+            self.sharing.set_mode(mode)
 
     def send_items(self, s, m, uuid):
         """Rechtermuisknop in de catalogus: bestanden en mappen van een schijf die aan deze pc hangt."""
@@ -577,7 +587,7 @@ class App:
         elif cmd == "sendStop":
             s.stop()
         elif cmd == "recvSet":
-            self.set_receive(bool(m.get("on")))
+            self.set_receive(text("mode"))
         elif cmd == "recvAnswer":
             s.answer(text("id"), m.get("yes") is True)
         elif cmd == "recvStop":
@@ -699,7 +709,7 @@ class App:
             sep,
             item("Starten bij het aanmelden", lambda: autostart(not autostart()), checked=lambda _: autostart()),
             item("Bereikbaar voor andere toestellen", self.toggle_share, checked=lambda _: bool(prefs.get("share"))),
-            item("Bestanden ontvangen", lambda: self.set_receive(not prefs.get("receive")), checked=lambda _: bool(prefs.get("receive")), visible=bool(self.webview)),
+            item("Altijd bestanden ontvangen, ook zonder venster", lambda: self.set_receive("open" if self.receive_mode() == "always" else "always"), checked=lambda _: self.receive_mode() == "always", visible=bool(self.webview)),
             sep,
             item("Catalogusmap tonen", lambda: os.startfile(DATA)),
             item("Logboek tonen", lambda: subprocess.Popen(["notepad.exe", LOG])),
@@ -720,7 +730,7 @@ class App:
         w.settings["ALLOW_DOWNLOADS"] = True
         self.window = w.create_window("Free Space - " + self.selected["name"], self.server.url, js_api=Bridge(self), width=prefs.get("width", 1360), height=prefs.get("height", 860),
                                       min_size=(900, 560), hidden=hidden, background_color="#161618", text_select=True)
-        self.make_sharing()
+        self.make_sharing(window=not hidden)
         self.window.events.closing += self.closing
         self.window.events.resized += self.resized
         self.window.events.loaded += lambda: threading.Thread(target=self.push, daemon=True).start()

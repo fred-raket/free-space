@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             a.runModal()
         }
         main.connect()
+        Share.shared.windowChanged()
         SyncManager.shared.startTimer()
         Jobs.shared.start()
         Updater.shared.start()
@@ -52,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Dock-icoon: alleen zolang er een venster open is
         for n in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification, NSWindow.didMiniaturizeNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
-                DispatchQueue.main.async { self?.updateDockIcon() }
+                DispatchQueue.main.async { self?.updateDockIcon(); Share.shared.windowChanged() }
             }
         }
     }
@@ -194,6 +195,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.runJS("if(window.goHome) goHome();")
     }
 
+    /// Alle beelden met een plaats op een kaart, van de catalogus die nu open staat.
+    @objc private func showMap(_ sender: NSMenuItem) {
+        let m = MapWindowController.shared
+        m.onOpen = { [weak self] id in self?.main.openEntry(id) }
+        m.show(main.activeURL, only: sender.representedObject as? String)
+    }
+
     @objc private func whereFits() {
         showWindow()
         main.runJS("if(window.goHome){ goHome(); fitDialog('ssd'); }")
@@ -238,6 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ note: Notification) {
+        Share.shared.stop()
         LocalServer.shared.stop()
         OwnServer.shared.stopAll()
         ProxyServer.shared.stop()
@@ -314,6 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // menubalk-icoontje
         let jobs = Jobs.shared
         menu.addItem(withTitle: "Free Space openen", action: #selector(showWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Bekijk op kaart…", action: #selector(showMap(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Waar past een project?", action: #selector(whereFits), keyEquivalent: "").target = self
         menu.addItem(.separator())
         for st in [jobs.cardStatus, Offload.shared.status, ThumbJobs.shared.placeStatus] where !st.isEmpty {
@@ -925,6 +935,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         catalogMenu.delegate = self
         cat.submenu = catalogMenu
         bar.addItem(cat)
+
+        let kaart = sub("Kaart")
+        for (i, (t, k)) in MapWindowController.kinds.enumerated() {
+            let it = NSMenuItem(title: i == 0 ? "Bekijk op kaart…" : "Alleen \(t.lowercased())…", action: #selector(showMap(_:)), keyEquivalent: "")
+            it.target = self
+            it.representedObject = k
+            kaart.addItem(it)
+            if i == 0 { kaart.addItem(.separator()) }
+        }
 
         let win = sub("Venster")
         win.addItem(withTitle: "Minimaliseer", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")

@@ -16,11 +16,13 @@
   - Een schijf in APFS of Mac OS Uitgebreid kan Windows niet lezen.
   - **Waarom:** de Mac en Windows geven een schijf elk een andere ID (gevraagd door Fred).
 
-- **Stuur naar… op Windows.** Bestanden en mappen rechtstreeks naar een ander toestel op hetzelfde netwerk sturen: een andere Free Space, of een Mac, pc of telefoon met de gratis app LocalSend. Versleuteld, niet via internet. Tussen twee Free Spaces wordt elk bestand bij de ontvanger teruggelezen en vergeleken.
+- **Stuur naar… op Windows en in de Mac-app.** Bestanden en mappen rechtstreeks naar een ander toestel op hetzelfde netwerk sturen: een andere Free Space, of een Mac, pc of telefoon met de gratis app LocalSend. Versleuteld, niet via internet. Tussen twee Free Spaces wordt elk bestand bij de ontvanger teruggelezen en vergeleken.
   - Ook met de rechtermuisknop op een bestand, map of selectie in de catalogus, en in de zoekresultaten. De schijf moet aangesloten zijn.
-  - Ontvangen staat standaard uit. Staat het aan, dan vraagt Free Space bij elk verzoek of je het aanneemt. De bestanden komen in Downloads, er wordt nooit iets overschreven.
+  - Op het andere toestel volstaat het dat Free Space open staat. Sluit je het venster, dan ben je niet meer zichtbaar. Je kan ook kiezen voor altijd of nooit.
+  - Free Space vraagt bij elk verzoek of je het aanneemt. De bestanden komen in Downloads, er wordt nooit iets overschreven.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.
-  - Nog niet: dezelfde knop in de Mac-app, en verdergaan met een half bestand.
+  - Op de Mac met de knop bovenaan, of in het menu van de rechtermuisknop.
+  - Nog niet: verdergaan met een half bestand.
   - **Waarom:** gevraagd door Fred, een AirDrop tussen Windows en Mac.
 
 - **Miniaturen maken op Windows**, na het inlezen of met de knop bij een aangesloten schijf. Ze passen in dezelfde catalogus als die van de Mac: wat er al is, wordt niet opnieuw gemaakt.
@@ -31,6 +33,13 @@
 - **Hersteld op Windows:** er wordt nu een reservekopie van de catalogus gemaakt, de catalogus doorgeven aan de Mac-app crasht niet meer, en teksten spreken over je pc en de Verkenner in plaats van over je Mac en Finder.
 
 - **Een catalogus alleen op dit toestel weigert je eigen computer niet meer.** De server hield het inlezen tegen als "Macs inlezen en overal tonen" uit stond, ook als niemand anders meekeek.
+
+- **Bekijk op kaart (Mac-app).** Menu **Kaart**: al je beelden met een plaats op een kaart (Apple Kaarten), met keuze voor soort en jaar, en kaart of satelliet.
+  - Klik op een bol om in te zoomen. Rechts staan dan de beelden van die plek, met de datum, het toestel, de map en de schijf. Klik op een beeld en Free Space springt naar die map.
+  - Een timelapse is één regel, geen honderden dezelfde foto's.
+  - Alleen het stukje kaart dat je bekijkt wordt bij Apple opgehaald. Je bestanden en namen gaan nergens heen.
+  - Een catalogus op Home Assistant zonder kopie op de Mac heeft hiervoor ook de nieuwe add-on nodig.
+  - **Waarom:** gevraagd door Fred, om dronebeelden terug te vinden op de plaats waar je ze maakte.
 
 ## 1.3.0
 

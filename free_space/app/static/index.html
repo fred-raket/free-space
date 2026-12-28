@@ -4712,7 +4712,7 @@ function winMenus(){
   return [
     ['Free Space', [
       ['Stuur naar…', sendOpen],
-      ['Bestanden ontvangen', () => { appPost({cmd: 'recvSet', on: !(window.__scSend || {}).receive}); sendOpen(); }, {on: (window.__scSend || {}).receive}], null,
+      ['Altijd bestanden ontvangen, ook zonder venster', () => appPost({cmd: 'recvSet', mode: (window.__scSend || {}).receive === 'always' ? 'open' : 'always'}), {on: (window.__scSend || {}).receive === 'always'}], null,
       ['Instellingen…', () => obEdit()],
       ['Welkomstscherm opnieuw tonen', () => { closeModal(); obShow('new'); }, {off: busy}],
       ['Logboek tonen', () => appPost({cmd: 'log'})], null,
@@ -4762,8 +4762,9 @@ if(IS_WINAPP){
   });
 }
 
-// ---------------------------------------------------------------- sturen naar en ontvangen van andere toestellen (Free Space voor Windows)
+// ---------------------------------------------------------------- sturen naar en ontvangen van andere toestellen (Mac- en Windows-app)
 // Eigen venster, los van modal(): een verzoek dat binnenkomt mag een lopende inlezing niet wegduwen.
+const THIS_PC = IS_WINAPP ? 'deze pc' : 'deze Mac';
 let sendShut = true, sendDrawn = '', sendSeen = null;
 const sendCount = n => `${num(n)} ${n === 1 ? 'bestand' : 'bestanden'}`;
 function sendOpen(){ sendShut = false; appPost({cmd: 'sendOpen'}); }
@@ -4814,8 +4815,9 @@ function winSend(s){
       <div class="list" style="max-height:190px">${s.peers.map(p => `<div class="sendrow"><span><b style="color:var(--text)">${esc(p.alias)}</b><small>${[p.model, p.freeSpace ? 'Free Space' : 'LocalSend', p.ip].filter(Boolean).map(esc).join(' · ')}</small></span><button class="btn primary" data-peer="${esc(p.id)}" ${n && !s.counting ? '' : 'disabled'}>Sturen</button></div>`).join('')
         || '<div style="color:var(--muted)">Zoeken… Zet op het andere toestel Free Space of de gratis app LocalSend open, op hetzelfde netwerk.</div>'}</div>
       <div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="sdAddr" placeholder="Niet gevonden? Adres, bv. 192.168.1.25" style="flex:1"><button class="btn" id="sdFind">Zoeken</button></div>
-      <label class="switch" style="margin-top:16px"><input type="checkbox" id="sdRecv" ${s.receive ? 'checked' : ''}><span class="knob"></span>Ook bestanden ontvangen op deze pc</label>
-      <p style="color:var(--dim);font-size:12px">Deze pc heet ${esc(s.name)}${s.address ? ` (${esc(s.address)})` : ''}. Free Space vraagt bij elk verzoek eerst of je het aanneemt. Vraagt Windows om toegang tot het netwerk, sta dat dan toe voor privénetwerken.</p>
+      <label>Ontvangen op ${THIS_PC}</label>
+      <div class="ob-chips" id="sdRecv">${[['open', 'Als Free Space open is'], ['always', 'Altijd'], ['never', 'Nooit']].map(([k, t]) => `<button data-mode="${k}" class="${s.receive === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <p style="color:var(--dim);font-size:12px">${IS_WINAPP ? 'Deze pc' : 'Deze Mac'} heet ${esc(s.name)}${s.address ? ` (${esc(s.address)})` : ''}. ${s.receive === 'never' ? 'Niemand kan je iets sturen.' : 'Toestellen op hetzelfde netwerk zien die naam' + (s.receive === 'always' ? ', ook als het venster dicht is' : ' zolang het venster van Free Space open is') + '. Je krijgt altijd eerst de vraag of je iets aanneemt.'}${IS_WINAPP ? ' Vraagt Windows om toegang tot het netwerk, sta dat dan toe voor privénetwerken.' : ' Vraagt macOS of Free Space toestellen op je netwerk mag vinden, sta dat dan toe.'}</p>
       <div class="actions"><button class="btn" id="sdHide">Sluiten</button></div>`;
     on = {sdFiles: () => appPost({cmd: 'sendPick'}), sdDir: () => appPost({cmd: 'sendPick', folder: true}), sdClear: () => appPost({cmd: 'sendClear'}), sdHide: sendClose,
       sdFind: () => { const a = $('#sdAddr').value.trim(); if(a) appPost({cmd: 'sendFind', address: a}); }};
@@ -4827,7 +4829,7 @@ function winSend(s){
   box.querySelectorAll('.list').forEach((x, i) => { x.scrollTop = scroll[i] || 0; });
   Object.entries(on).forEach(([id, f]) => { if($('#' + id)) $('#' + id).onclick = f; });
   box.querySelectorAll('[data-peer]').forEach(b => b.onclick = () => appPost({cmd: 'sendGo', id: b.dataset.peer}));
-  if($('#sdRecv')) $('#sdRecv').onchange = e => appPost({cmd: 'recvSet', on: e.target.checked});
+  box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => appPost({cmd: 'recvSet', mode: b.dataset.mode}));
   if($('#sdAddr')){ $('#sdAddr').value = addr || ''; if(typing) $('#sdAddr').focus(); $('#sdAddr').onkeydown = e => { if(e.key === 'Enter') $('#sdFind').click(); }; }
 }
 function sendResult(r){
@@ -4835,7 +4837,8 @@ function sendResult(r){
   if(!r.sent && !r.failedCount) return `<div class="warnbox">${esc(r.who)} nam niets aan.</div>`;
   return `<div class="${r.failedCount ? 'warnbox' : 'okbox'}">${sendCount(r.sent)} aangekomen bij ${esc(r.who)}${r.checked ? ', teruggelezen en gelijk' : ''}.${r.failedCount ? `<br>${sendCount(r.failedCount)} niet gelukt: ${r.failed.slice(0, 3).map(f => esc(f[0]) + ' (' + esc(f[1]) + ')').join(', ')}${r.failedCount > 3 ? '…' : ''}` : ''}</div>`;
 }
-if(IS_WINAPP){ $('#btnSend').style.display = ''; $('#btnSend').onclick = sendOpen; }
+function sendReady(){ $('#btnSend').style.display = ''; $('#btnSend').onclick = sendOpen; }     // de Mac-app roept dit zelf op, een oudere app kan nog niet sturen
+if(IS_WINAPP) sendReady();
 // Rechtermuisknop op een bestand, map of selectie, ook in de zoekresultaten
 if(IS_WINAPP){
   const box = $('#ctx'), shut = () => { box.style.display = 'none'; };

@@ -104,6 +104,7 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 - GEBOUWD (niet getest door Fred): stoppen bij uitwerpen (`Eject.swift`, `EjectGuard`: DiskArbitration-goedkeuring bij elk uitwerpen, stopt inlezen/miniaturen/kaart op die schijf, wacht hoogstens 3 s). Getest met een schijfkopie en `diskutil unmount`.
 - GEBOUWD 27 december 2026 (niet getest door Fred in de app): zoeken op toestel en filterbalk. `CameraID.dji` leest de naam uit de eerste 64 KB van `mdat` (lengte in de byte ervoor), anders `CameraID.of`. De app stuurt de ruwe naam (tabel `cams`), de server vertaalt (`cam_info`, `DJI_CODES`; FC8383 = O3 volgens Freds eigen mappen), dus een nieuw toestel vraagt geen nieuwe inlezing. `file_gps.v` = 2: ook het toestel gelezen. Filters in de pagina: `S.flt`, `filterBar`, `searchOptions`. Zoeken op lens wil Fred niet.
 - GEBOUWD 27 december 2026: zichtbare status in het venster (`Jobs.pageState`/`say`, `ThumbJobs.placeStatus` > `__scJob`, `jobState` in de pagina, `#jobpill` en `#ftBack`).
+- GEBOUWD 28 december 2026 (na 1.3.0, niet uitgebracht, niet getest door Fred in de app): "Bekijk op kaart", menu Kaart naast Catalogus. `MapWindow.swift` (MapKit, donkere laag boven de wegen), `/api/map_points` en `/api/map_files` in `server.py`, klik op een beeld = `reveal(id)`. Het samennemen van bollen doet `MapGroup.make` zelf: `clusteringIdentifier` van MapKit crashte met 1.500 punten tijdens het zoomen, niet terugzetten. Klik op een bol via `didSelect`, niet met een eigen klikherkenner.
 - Bij het inladen van een kaart ook sorteren kunnen, bv. nieuwste bestanden eerst (Fred, 11 december 2026). Nu blijven kaarten altijd op opnametijd (oudste eerst), zonder keuze.
 - Venster "nieuwe schijf" (`newDiskDialog`, `runModal` in `Jobs.runVolume`) blokkeert de hele rij: op een andere Mac wachtte het 16 uur, intussen werd niets ingelezen (11 december 2026). Venster altijd vooraan, andere schijven intussen laten inlezen, na "Nu niet" een tijd niet meer vragen. Ook: logtekst "inlezen gestart (via Home Assistant)" bij een catalogus alleen op de Mac klopt niet.
 
@@ -128,11 +129,12 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 
 ## Sturen naar andere toestellen (begonnen 27 december 2026)
 
-- "Stuur naar…" tussen Mac, Windows en telefoons, volgens het LocalSend-protocol v2. Motor: `free_space/app/send.py` (`Node`: `peers`, `find`, `send`, `ask`), alleen de standaardbibliotheek, eigen P-256-certificaat, altijd TLS. Nog nergens aan gekoppeld (`server.py` en de pagina weten er niets van).
+- "Stuur naar…" tussen Mac, Windows en telefoons, volgens het LocalSend-protocol v2. Motor: `free_space/app/send.py` (`Node`: `peers`, `find`, `send`, `ask`), alleen de standaardbibliotheek, eigen P-256-certificaat, altijd TLS.
 - Tussen twee Free Spaces: de ontvanger stuurt het SHA-256 van het teruggelezen bestand terug (`freeSpace: true` in het info-blok). Naar LocalSend: SHA-256 vooraf.
 - Getest op de Mac: twee Free Spaces en LocalSend CLI 1.19.1 in beide richtingen. Nog niet: Windows, telefoon, echt netwerk tussen twee toestellen.
 - Tak `windows` (28 december 2026): testprogramma `windows/stuurtest.py` en opdracht voor Claude Code op Freds Windows-laptop in `windows/WINDOWS.md`. Uitbrengen pas als het op Windows goed werkt. Plan: Python met een eigen venster rond dezelfde pagina, Wrangle heeft al een Windows-versie.
-- Daarna: test met Freds Windows-laptop, dan pas knoppen in de app. Nog niet: verdergaan met een half bestand, lege mappen.
+- GEBOUWD 28 december 2026 (niet getest door Fred): "Stuur naar…" in de Mac-app. `Share.swift` start `free_space/app/sharing.py` (gedeeld met Windows) als eigen proces, JSON per regel. Knop `#btnSend` komt via `sendReady()`, rechtermuisknop via `ctxSend`. `Share.inside` houdt elk pad binnen de schijf. Ontvangen: `MODES` in `sharing.py` ("open" = zolang het venster open is, standaard, beslist door Fred; "always"; "never"), op de Mac `Prefs.receive` en `Share.windowChanged`, op Windows `receive` in `app.json`. Elk verzoek blijft gevraagd. Geen "bekende toestellen" of 10 minuten: zelfde wifi vindt Fred voldoende. Alles behalve beeld krijgt `com.apple.quarantine`. Sleutel van het toestel in `Application Support/Schijfcatalogus/toestel`.
+- Daarna: test met Freds Windows-laptop. Nog niet: verdergaan met een half bestand, lege mappen.
 
 ## Ideeën voor later (niet beginnen zonder dat Fred het vraagt)
 

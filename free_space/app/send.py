@@ -738,6 +738,17 @@ class _Handler(BaseHTTPRequestHandler):
         self.request = self.server.node._tls.wrap_socket(self.request, server_side=True)     # hier, zodat een trage verbinding niemand ophoudt
         super().setup()
 
+    def finish(self):
+        """De server sluit alleen de verbinding van voor wrap_socket. Zonder dit blijft elke afgewerkte verbinding open staan."""
+        try:
+            super().finish()
+        finally:
+            try:
+                self.request.shutdown(socket.SHUT_WR)   # eerst zeggen dat we klaar zijn: ons antwoord moet nog aankomen
+            except OSError:
+                pass
+            self.request.close()
+
     def log_message(self, *a):
         pass
 

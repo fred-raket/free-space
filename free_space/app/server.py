@@ -627,6 +627,67 @@ def search_options():
             "places": [{"v": k, "name": k.split("|")[0]} for k in sorted(places, key=str.lower)], "years": years}
 
 
+def _map_rows(kind, year, box=None):
+    """Beelden met een plaats die nu in de catalogus staan, elk maar één keer (naam + grootte).
+    kind: "" | drone | image | video. box: (zuid, noord, west, oost). Geeft ook de jaren terug waaruit je kan kiezen."""
+    where, args = "g.lat IS NOT NULL", []
+    if box:
+        where += " AND g.lat BETWEEN ? AND ? AND g.lon BETWEEN ? AND ?"
+        args += box
+    drones = {r["id"] for r in con.execute("SELECT id, raw FROM cams") if cam_info(r["raw"])[1] == "drone"}
+    exts = {"video": catalog.VIDEO_EXT, "image": catalog.IMAGE_EXT}.get(kind)
+    years, rows = {}, []
+    # CROSS JOIN: vertrekken van de beelden met een plaats, zie search_media. MIN(mtime): de datum hoort bij de oudste kopie.
+    for r in con.execute("SELECT g.lat, g.lon, g.cam, g.place, MIN(e.mtime) t, e.id, e.parent_id, e.ext, e.name_lc, e.size FROM file_gps g CROSS JOIN entries e "
+                         f"ON e.name_lc=g.name_lc AND e.size=g.size AND e.is_dir=0 WHERE {where} GROUP BY g.name_lc, g.size", args):
+        if (kind == "drone" and r["cam"] not in drones) or (exts and r["ext"] not in exts):
+            continue
+        y = datetime.datetime.fromtimestamp(r["t"] or 0).year
+        years[y] = years.get(y, 0) + 1
+        if not year or y == year:
+            rows.append(r)
+    return rows, years
+
+
+def map_points(kind="", year=0):
+    """Punten voor de kaart: [breedte, lengte, aantal], op ongeveer een meter samengenomen."""
+    rows, years = _map_rows(kind, year)
+    pts = {}
+    for r in rows:
+        k = (round(r["lat"], 5), round(r["lon"], 5))
+        pts[k] = pts.get(k, 0) + 1
+    return {"points": [[a, o, n] for (a, o), n in pts.items()], "total": len(rows), "years": sorted(years, reverse=True)}
+
+
+def map_files(box, kind="", year=0, limit=300):
+    """De beelden in een stuk van de kaart, nieuwste eerst, met alle plaatsen waar ze staan.
+    Een timelapse (minstens 20 foto's in één map, snel na elkaar) is één regel: `n` is dan het aantal."""
+    rows, _ = _map_rows(kind, year, box)
+    total = len(rows)
+    rows.sort(key=lambda r: r["t"] or 0, reverse=True)
+    series = {}
+    for r in rows:
+        if r["ext"] in catalog.IMAGE_EXT:
+            series.setdefault((r["parent_id"], r["ext"], re.sub(r"\d+\.\w+$", "", r["name_lc"])), []).append(r)
+    first, skip = {}, set()
+    for l in series.values():
+        if len(l) >= 20 and (l[0]["t"] or 0) - (l[-1]["t"] or 0) <= 15 * len(l):
+            first[l[0]["id"]] = len(l)
+            skip.update(r["id"] for r in l[1:])
+    rows = [r for r in rows if r["id"] not in skip]
+    titles = {r["id"]: place_title(r) for r in con.execute("SELECT id,name,muni,cc FROM places")}
+    cams = {r["id"]: cam_info(r["raw"])[0] for r in con.execute("SELECT id, raw FROM cams")}
+    out = []
+    for r in rows[:limit]:
+        at = con.execute("SELECT e.id, e.name, e.path, d.name AS disk FROM entries e JOIN disks d ON d.id=e.disk_id "
+                         "WHERE e.name_lc=? AND e.size=? AND e.is_dir=0 ORDER BY e.id", (r["name_lc"], r["size"])).fetchall()
+        if at:
+            out.append({"name": at[0]["name"], "kind": catalog.kind_of(r["ext"] or "", 0), "mtime": r["t"], "size": r["size"],
+                        "n": first.get(r["id"], 1), "place": titles.get(r["place"], ""), "cam": cams.get(r["cam"], ""),
+                        "at": [{"id": a["id"], "disk": a["disk"], "path": a["path"]} for a in at]})
+    return {"files": out, "total": total, "rows": len(rows)}
+
+
 def wipe_check(disk_id):
     """Welke bestanden staan alleen op deze schijf? (op basis van naam + grootte)"""
     total = con.execute("SELECT COUNT(*) FROM entries WHERE disk_id=? AND is_dir=0", (disk_id,)).fetchone()[0]
@@ -1110,6 +1171,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(search_media(q.get("q", ""), *t, q.get("cam", ""), q.get("place", ""), q.get("kind", ""), q.get("disk")))
         if p == "/api/search_options":
             return self.send_json(search_options())
+        if p in ("/api/map_points", "/api/map_files"):
+            try:
+                kind, year = q.get("kind", ""), int(q.get("year") or 0)
+                if p == "/api/map_points":
+                    return self.send_json(map_points(kind, year))
+                return self.send_json(map_files([float(q[k]) for k in ("s", "n", "w", "e")], kind, year))
+            except (KeyError, ValueError):
+                return self.send_json({"error": "Ongeldig stuk van de kaart"}, 400)
         if p == "/api/wipecheck":
             return self.send_json(wipe_check(int(q["disk"])))
         if p == "/api/folders_status":

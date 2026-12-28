@@ -1,21 +1,27 @@
 # Free Space - catalogus van schijven, kaarten en projecten
 # Copyright (C) 2026 Fred Raket
 # Vrije software onder de GNU GPL v3.0 of later, zie LICENSE.
-"""Sturen naar en ontvangen van andere toestellen in de Windows-app, rond free_space/app/send.py.
+"""Sturen naar en ontvangen van andere toestellen in de Mac- en de Windows-app, rond send.py.
 
-Op het netwerk zijn we alleen zolang het venster "Stuur naar" open staat, er iets verstuurd wordt, of ontvangen aan staat
-(standaard uit). Elk binnenkomend verzoek wordt gevraagd; geen antwoord is weigeren. De pagina kiest nooit een pad op de
-pc: het programma opent zelf het venster om te kiezen, of zoekt iets uit de catalogus op de aangesloten schijf (disks.inside)."""
+Op het netwerk zijn we standaard zolang het venster van Free Space open staat (MODES: ook altijd of nooit), en zolang er iets
+loopt. Elk binnenkomend verzoek wordt gevraagd; geen antwoord is weigeren. De pagina kiest nooit zelf een pad:
+het programma opent het venster om te kiezen, of zoekt iets uit de catalogus op de aangesloten schijf (Windows: disks.inside, Mac: Share.inside).
+
+Windows gebruikt de klasse Sharing rechtstreeks (launcher.py). De Mac-app start dit bestand als eigen proces, zie main()."""
 import ctypes
 import http.client
+import json
 import os
 import shutil
+import sys
 import threading
 import time
 import uuid
 
+import catalog
 import send
 
+MODES = ("open", "always", "never")   # ontvangen: zolang het venster open staat (standaard), ook zonder venster, of nooit
 ANSWER = 150                    # seconden om een verzoek aan te nemen; de verzender wacht er 180
 # Windows waarschuwt voor deze soorten als ze van een ander toestel komen
 PROGRAMS = {"exe", "msi", "msix", "appx", "bat", "cmd", "com", "ps1", "vbs", "vbe", "js", "jse", "wsf", "hta", "scr", "cpl", "lnk", "url", "reg",
@@ -23,7 +29,9 @@ PROGRAMS = {"exe", "msi", "msix", "appx", "bat", "cmd", "com", "ps1", "vbs", "vb
 
 
 def downloads():
-    """De map Downloads, ook als die verplaatst is."""
+    """De map Downloads, op Windows ook als die verplaatst is."""
+    if sys.platform != "win32":
+        return os.path.join(os.path.expanduser("~"), "Downloads")
     out = ctypes.c_wchar_p()
     guid = (ctypes.c_byte * 16)()
     try:
@@ -35,7 +43,12 @@ def downloads():
 
 
 def mark(paths):
-    """Programma's en archieven als "van een ander toestel" aanduiden, zoals een browser doet: Windows vraagt dan eerst of je zeker bent."""
+    """Als "van een ander toestel" aanduiden, zoals een browser doet: het systeem vraagt dan eerst of je zeker bent voor er iets start.
+    Windows: programma's en archieven. Mac: alles behalve beeld, want daar kan een programma eender hoe heten."""
+    if sys.platform == "darwin":
+        return _quarantine([p for p in paths if p.rsplit(".", 1)[-1].lower() not in catalog.VIDEO_EXT | catalog.IMAGE_EXT])
+    if sys.platform != "win32":
+        return
     for p in paths:
         if p.rsplit(".", 1)[-1].lower() in PROGRAMS:
             try:
@@ -45,11 +58,20 @@ def mark(paths):
                 pass                                    # ExFAT kent dit niet
 
 
+def _quarantine(paths):
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.setxattr.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_int]
+    value = b"0081;%08x;Free Space;" % int(time.time())
+    for p in paths:
+        if libc.setxattr(os.fsencode(p), b"com.apple.quarantine", value, len(value), 0, 0):
+            print("Sturen: niet aangeduid als gedownload:", os.path.basename(p), os.strerror(ctypes.get_errno()))
+
+
 class Sharing:
-    """push(stand) gaat naar de pagina, front() haalt het venster naar voren, notify(tekst) is een melding bij de klok."""
-    def __init__(self, folder, alias, push, front, notify, receive=False, dest=None, multicast_port=send.PORT):
+    """push(stand) gaat naar de pagina, front() haalt het venster naar voren, notify(tekst) is een melding van het systeem."""
+    def __init__(self, folder, alias, push, front, notify, mode="open", window=False, dest=None, multicast_port=send.PORT):
         self.folder, self.alias, self._push, self.front, self.notify = folder, alias, push, front, notify
-        self.receive, self.dest, self.multicast_port = receive, dest or downloads(), multicast_port
+        self.mode, self.shown, self.dest, self.multicast_port = mode if mode in MODES else "open", window, dest or downloads(), multicast_port
         self.node, self.opened, self.counting = None, False, False
         self.paths, self.items = [], []                 # gekozen om te sturen
         self.job = self.incoming = self.asking = self.result = None
@@ -57,14 +79,18 @@ class Sharing:
         self.lock = threading.RLock()
         self.wake = threading.Event()
         threading.Thread(target=self._loop, daemon=True).start()
-        if receive:
-            self._need()
+        self._need()
+
+    @property
+    def receive(self):
+        """Mag er nu iets binnenkomen?"""
+        return self.mode == "always" or self.mode == "open" and self.shown
 
     # -------------------------------------------------------- op het netwerk of niet
     def _need(self):
         """Het toestel aan- of afmelden, naargelang het nodig is."""
         with self.lock:
-            want = self.receive or self.opened or bool(self.job)
+            want = self.receive or self.opened or bool(self.job) or bool(self.incoming)      # wat loopt, werken we af
             if want and not self.node:
                 shutil.rmtree(os.path.join(self.dest, send.TMP), ignore_errors=True)       # halve bestanden van een vorige keer (stroom weg)
                 self.node = send.Node(self.folder, self.alias, ask=self._ask, port=self.multicast_port, multicast_port=self.multicast_port, on_done=self._received).start()
@@ -123,10 +149,15 @@ class Sharing:
                 half = 0
             i.update(done=min(i["total"], sum(f["size"] for f in files if f["state"] == "klaar") + half), count=sum(f["state"] == "klaar" for f in files))
 
+        elif i and self.incoming is i and time.time() - i["at"] > 5:       # aangenomen, maar er is nooit iets begonnen
+            self.incoming, self.result = None, {"error": f"Er kwam niets binnen van {i['who']}. Is er genoeg plaats vrij op deze computer?"}
+            self._need()
+            self.push()
+
     # -------------------------------------------------------- stand voor de pagina
     def state(self):
         node, job = self.node, self.job
-        return {"open": self.opened, "receive": self.receive, "name": self.alias, "dest": self.dest, "items": self.items, "counting": self.counting,
+        return {"open": self.opened, "receive": self.mode, "name": self.alias, "dest": self.dest, "items": self.items, "counting": self.counting,
                 "address": ", ".join(node.addresses()) if node and self.opened else "",
                 "peers": [{k: p[k] for k in ("id", "alias", "model", "ip", "freeSpace")} for p in node.peers(20)] if node and self.opened else [],
                 "job": {k: v for k, v in job.items() if k != "stop"} if job else None,
@@ -143,8 +174,22 @@ class Sharing:
         self._need()
         self.push()
 
-    def set_receive(self, yes):
-        self.receive = yes
+    def set_mode(self, mode):
+        if mode in MODES:
+            self.mode = mode
+            self._changed()
+
+    def window(self, yes):
+        """Het venster van Free Space gaat open of dicht (klein in het Dock of de taakbalk is nog altijd open)."""
+        if yes != self.shown:
+            self.shown = yes
+            self.opened = self.opened and yes
+            self._changed()
+
+    def _changed(self):
+        a = self.asking
+        if a and not self.receive:                      # niemand kan nog antwoorden
+            a["event"].set()
         self._need()
         self.push()
 
@@ -172,6 +217,17 @@ class Sharing:
             if items is self.items:
                 self.counting = False
         self.push()
+
+    def take(self, paths, wanted, there=True):
+        """Uit de catalogus gekozen. wanted = hoeveel er gevraagd waren, there = de schijf is aangesloten."""
+        self.open(True)
+        if self.job:                                    # eerst afwerken wat bezig is, het venster toont dat
+            return
+        self.add(paths, fresh=True)
+        if len(paths) < wanted:
+            self.result = {"error": f"{wanted - len(paths)} van {wanted} niet gevonden op de schijf. Lees ze opnieuw in als er iets verplaatst is."
+                           if there else "De schijf is niet meer aangesloten."}
+            self.push()
 
     def clear(self):
         self.paths, self.items, self.counting = [], [], False
@@ -243,7 +299,7 @@ class Sharing:
         print(f"Ontvangen: {r['alias']} ({r['ip']}), {len(r['files'])} bestanden, {'aangenomen' if yes else 'geweigerd'}")
         if yes:
             os.makedirs(self.dest, exist_ok=True)
-            self.incoming = {"who": r["alias"], "done": 0, "total": r["total"], "count": 0, "of": len(r["files"])}
+            self.incoming = {"who": r["alias"], "done": 0, "total": r["total"], "count": 0, "of": len(r["files"]), "at": time.time()}
             self.wake.set()
         else:
             self.refused[r["ip"]] = time.time()
@@ -266,6 +322,75 @@ class Sharing:
         mark(r["placed"])
         who = i.get("who", "")
         print(f"Ontvangen van {who}: {len(r['placed'])} op hun plek, {len(r['missing'])} niet aangekomen")
+        self._need()
         self.result = {"who": who, "received": len(r["placed"]), "missing": len(r["missing"]), "names": [os.path.basename(p) for p in r["placed"][:3]]}
         self.push()
         self.notify(f"{len(r['placed'])} {'bestand' if len(r['placed']) == 1 else 'bestanden'} ontvangen van {who}" + (f", {len(r['missing'])} niet aangekomen" if r["missing"] else ""))
+
+
+# ---------------------------------------------------------------- als eigen proces, voor de Mac-app
+def main():
+    """Eén JSON per regel. Op stdin: {"cmd": ...}, op stdout: {"state": ...}, {"front": true} of {"notify": tekst}. Wat we printen
+    komt op stderr, in het logboek van de app. Sluit de app stdin (ook als ze crasht), dan stoppen wij ook."""
+    first = json.loads(sys.stdin.readline())
+    out, sys.stdout, lock = sys.stdout, sys.stderr, threading.Lock()
+
+    def say(**m):
+        try:
+            with lock:
+                out.write(json.dumps(m) + "\n")
+                out.flush()
+        except (OSError, ValueError):
+            os._exit(0)
+    s = Sharing(first["folder"], first["name"], lambda state: say(state=state), lambda: say(front=True), lambda text: say(notify=text),
+                mode=first.get("mode"), window=first.get("window") is True, dest=first.get("dest"), multicast_port=first.get("port") or send.PORT)
+
+    def do(m):
+        cmd = m.get("cmd")
+        try:
+            if cmd in ("sendOpen", "sendItems") and m.get("name"):
+                s.alias = m["name"]
+                if s.node:
+                    s.node.alias = s.alias
+            if cmd == "sendOpen":
+                s.open(True)
+            elif cmd == "sendClose":
+                s.open(False)
+            elif cmd == "sendItems":
+                s.take(m["paths"], m["wanted"], m["there"])
+            elif cmd == "sendPaths":
+                s.add(m["paths"])
+            elif cmd == "sendClear":
+                s.clear()
+            elif cmd == "sendFind":
+                s.find(str(m.get("address") or ""))
+            elif cmd == "sendGo":
+                s.go(m.get("id"))
+            elif cmd == "sendStop":
+                s.stop()
+            elif cmd == "recvSet":
+                s.set_mode(m.get("mode"))
+            elif cmd == "window":
+                s.window(m.get("open") is True)
+            elif cmd == "recvAnswer":
+                s.answer(m.get("id"), m.get("yes") is True)
+            elif cmd == "recvStop":
+                s.stop_incoming()
+        except Exception as e:                          # één opdracht die misgaat, mag de rest niet stilleggen
+            print(f"Sturen: {cmd} mislukt: {type(e).__name__}: {e}")
+            s.result = {"error": f"Dat lukte niet: {e}"}
+            s.push()
+    s.push()
+    for line in sys.stdin:
+        m = json.loads(line)
+        # sturen, tellen en zoeken duren lang: intussen moet Stoppen blijven werken. De rest gaat op volgorde.
+        if m.get("cmd") in ("sendItems", "sendPaths", "sendFind", "sendGo"):
+            threading.Thread(target=do, args=(m,), daemon=True).start()
+        else:
+            do(m)
+    s.close()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

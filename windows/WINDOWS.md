@@ -22,7 +22,7 @@ Stand op 28 december 2026 (Windows 10, Python 3.12.10):
 - Punt 1 klaar: zelftest `ALLES OK`.
 - Punt 3 klaar (28 december 2026, Windows naar Mac over wifi): vanzelf gevonden, 203 bestanden aangekomen, teruggelezen en gelijk. Groot bestand ongeveer 17 MB/s. Kleine bestanden gingen traag (5 per seconde, een antwoord over wifi duurt 100 ms), daarom gaan bestanden onder 4 MB nu met acht tegelijk (`SMALL`, `TOGETHER`): 200 bestanden in 8 s in plaats van 38 s.
 - Punt 2 klaar (28 december 2026, Mac naar Windows over wifi, netwerk stond op Openbaar): vanzelf gevonden, 203 bestanden aangekomen, teruggelezen en gelijk. Groot bestand ongeveer 30 MB/s. De Mac had nog de oude `send.py` (kleine bestanden een voor een).
-- Knop Stuur naar... op Windows GEBOUWD (28 december 2026, niet getest door Fred): `windows/sharing.py` (`Sharing`: toestel alleen op het netwerk als het venster open staat, er iets loopt of ontvangen aan staat; vraag bij elk verzoek; na weigeren 30 s stil voor dat adres), `share_command` in `launcher.py`, `winSend` in de pagina (eigen venster `#sendBg`, los van `modal()`). Instelling `receive` in `app.json`, standaard uit. Getest met een tweede toestel op dezelfde pc. Nog te doen: de exe met de Mac en met LocalSend op een telefoon, de knop in de Mac-app (op de Mac). Vanuit de catalogus: rechtermuisknop (`#ctx` in de pagina, `sendItems` > `send_items` in `launcher.py`, `disks.inside` houdt elk pad binnen de schijf).
+- Knop Stuur naar... op Windows GEBOUWD (28 december 2026, niet getest door Fred): `free_space/app/sharing.py` (tot 28 december 2026 in `windows/`; `Sharing`: toestel alleen op het netwerk als het venster open staat, er iets loopt of ontvangen aan staat; vraag bij elk verzoek; na weigeren 30 s stil voor dat adres), `share_command` in `launcher.py`, `winSend` in de pagina (eigen venster `#sendBg`, los van `modal()`). Instelling `receive` in `app.json`, zie onderaan voor de drie standen. Getest met een tweede toestel op dezelfde pc. Nog te doen: de exe met de Mac en met LocalSend op een telefoon, de knop in de Mac-app (op de Mac). Vanuit de catalogus: rechtermuisknop (`#ctx` in de pagina, `sendItems` > `send_items` in `launcher.py`, `disks.inside` houdt elk pad binnen de schijf).
 - Hersteld in `send.py`: paden van meer dan 260 tekens (`long_path`, ervoor `\\?\`), namen als `con .txt` en met een kapot teken, een map met de naam van een bestand, een weigering die soms niet aankwam (`drain`).
 - `disk_hash` leest op Windows nu van de schijf zelf (`FILE_FLAG_NO_BUFFERING`, `_open_unbuffered`): 631 MB/s, uit het geheugen 798 MB/s. Kan een schijf het niet, dan gewoon lezen.
 - De wifi van de laptop stond op Openbaar. Toestaan voor privénetwerken werkt pas als dat netwerk op Privé staat.
@@ -45,6 +45,13 @@ Nog geen schijven of kaarten van Fred gebruiken. Formatteer of herstel nooit een
 
 ## Opdracht voor de Mac: "Stuur naar…" in de Mac-app
 
+GEBOUWD 28 december 2026 op de Mac, nog niet getest met de Windows-laptop:
+- `sharing.py` staat nu in `free_space/app/`, voor Mac en Windows. Op Windows is dit nog niet gedraaid: eerst `windows/build.py` en de knop opnieuw nakijken. `downloads()` en `mark()` kiezen zelf per systeem.
+- De Mac-app: `mac/Sources/Share.swift` start `sharing.py` als eigen proces (`main()`, één JSON per regel).
+- `send.py`: een afgewerkte verbinding bleef open staan (`_Handler.finish`). Hersteld, ook voor Windows; zelftest op de Mac `ALLES OK`.
+- Ontvangen heeft nu drie standen (`MODES`): zolang het venster open is (standaard, beslist door Fred), altijd, nooit. Op Windows aangepast maar NIET gedraaid: `make_sharing(window)`, `receive_mode`, `set_receive`, `show`/`_hide` en het menu in `launcher.py`. Windows vraagt nu dus al bij de eerste start om toegang tot het netwerk.
+- Nog te doen: beide richtingen met de laptop, en LocalSend op een telefoon.
+
 Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets stuk is:
 
 1. `python3 windows/stuurtest.py zelftest` moet `ALLES OK` geven (`send.py` is op Windows gewijzigd, ook voor de Mac).
@@ -52,10 +59,10 @@ Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets 
 
 Daarna de knop:
 
-- De motor `free_space/app/send.py` zit al in de Mac-app (`Resources/server`). De stand en de regels staan in `windows/sharing.py` (`Sharing`): het deel zonder Windows naar `free_space/app/sharing.py` verhuizen, zodat Mac en Windows hetzelfde gebruiken. `downloads()` en `mark()` zijn per systeem (op de Mac: `com.apple.quarantine`).
+- De motor `free_space/app/send.py` zit al in de Mac-app (`Resources/server`). De stand en de regels stonden in `windows/sharing.py` (`Sharing`): het deel zonder Windows naar `free_space/app/sharing.py` verhuizen, zodat Mac en Windows hetzelfde gebruiken. `downloads()` en `mark()` zijn per systeem (op de Mac: `com.apple.quarantine`).
 - De app start het met `LocalServer.python` als eigen proces, met JSON per regel over stdin en stdout. Stopt de app, dan stopt het proces ook.
 - De pagina heeft het venster al (`winSend`, `sendOpen`, `#sendBg`). Berichten: `sendOpen`, `sendClose`, `sendPick`, `sendClear`, `sendFind`, `sendGo`, `sendStop`, `recvSet`, `recvAnswer`, `recvStop`, `recvFolder`. Bestanden kiezen doet de app zelf (`NSOpenPanel` als blad), de pagina krijgt geen pad. "deze pc" en de zin over Windows aanpassen voor de Mac.
 - Fred gebruikt het vooral met de rechtermuisknop: "Stuur naar…" op een bestand, map of selectie. Op de Mac in het bestaande menu (`showContextMenu` in `MainWindow.swift`, bericht `context`), daarna hetzelfde venster met die bestanden al gekozen. De knop bovenaan (`#btnSend`) komt er ook.
 - `Info.plist`: `NSLocalNetworkUsageDescription`, anders krijgt de app op een nieuwe macOS geen toegang tot het lokale netwerk.
-- Zelfde regels: ontvangen standaard uit, elk verzoek vragen, nooit overschrijven, altijd teruglezen.
+- Zelfde regels: elk verzoek vragen, nooit overschrijven, altijd teruglezen.
 - Testen met Free Space op de Windows-laptop, in beide richtingen.

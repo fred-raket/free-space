@@ -84,6 +84,13 @@ enum Prefs {
         set { d.set(newValue, forKey: "userName") }
     }
 
+    /// Bestanden aannemen van andere toestellen op het netwerk (elk verzoek wordt gevraagd):
+    /// "open" = zolang het venster open staat (standaard), "always" = ook zonder venster, "never" = nooit.
+    static var receive: String {
+        get { d.string(forKey: "receiveMode") ?? "open" }
+        set { d.set(newValue, forKey: "receiveMode") }
+    }
+
     static var lastMacIndex: Date? {
         get { d.object(forKey: "lastMacIndex") as? Date }
         set { d.set(newValue, forKey: "lastMacIndex") }

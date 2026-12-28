@@ -15,7 +15,7 @@
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHumanReadableCopyright</key><string>Fred Raket</string>
-  <key>NSLocalNetworkUsageDescription</key><string>Free Space maakt verbinding met je catalogus op Home Assistant in je netwerk.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Free Space maakt verbinding met je catalogus op Home Assistant, en vindt andere toestellen om bestanden naar te sturen.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

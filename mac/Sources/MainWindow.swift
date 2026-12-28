@@ -504,6 +504,14 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         web.evaluateJavaScript(code, completionHandler: nil)
     }
 
+    /// Een bestand in zijn map tonen (van op de kaart).
+    func openEntry(_ id: Int) {
+        guard mode == .online || mode == .local else { return }
+        web.evaluateJavaScript("reveal(\(id));", completionHandler: nil)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     /// Naar een net ingelezen kaart springen.
     func openCard(_ name: String) {
         guard mode == .online || mode == .local else { return }
@@ -516,6 +524,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pushMounted()
+        Share.shared.pageLoaded()
         if let js = pendingCardJS {
             pendingCardJS = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { webView.evaluateJavaScript(js, completionHandler: nil) }
@@ -536,6 +545,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             }
             if dict["cmd"] as? String == "theme" { setTheme(dict["bg"] as? String ?? "", light: dict["light"] as? Bool == true); return }
             if let cmd = dict["cmd"] as? String, cmd.hasPrefix("ob") || cmd == "team" { Welcome.handle(cmd, dict, window: self); return }
+            if let cmd = dict["cmd"] as? String, cmd.hasPrefix("send") || cmd.hasPrefix("recv") { Share.shared.handle(cmd, dict); return }
             if dict["cmd"] as? String == "netSearch" { searchAddress(); return }
             if dict["cmd"] as? String == "liveList" { liveList(dict["req"] as? Int ?? 0, dict["path"] as? String ?? "/"); return }
             if dict["cmd"] as? String == "pickFolder" { pickCompareFolder(dict["side"] as? String ?? "a"); return }
@@ -660,6 +670,8 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         add("Kopiëren", #selector(ctxCopy))
         add("Plakken", #selector(ctxJS(_:)), "pasteHere()")
         menu.addItem(.separator())
+        add(n > 1 ? "Stuur \(n) items naar…" : "Stuur naar…", #selector(ctxSend))
+        menu.addItem(.separator())
         add("Toevoegen aan bestaand project…", #selector(ctxJS(_:)), "selToProject()")
         add("Nieuw project…", #selector(ctxJS(_:)), "selNewProject()")
         for d in (msg["dests"] as? [[String: Any]]) ?? [] {
@@ -675,6 +687,13 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         var m = contextMsg
         m["cmd"] = "reveal"
         Offload.shared.handle(m)
+    }
+
+    /// Naar een ander toestel op het netwerk: het venster in de pagina, met deze bestanden al gekozen.
+    @objc private func ctxSend() {
+        guard let disk = contextMsg["disk"] as? String else { return }
+        runJS("sendShut = false;")
+        Share.shared.send(disk: disk, paths: (contextMsg["items"] as? [[String: Any]] ?? []).compactMap { $0["path"] as? String })
     }
 
     /// Een map hernoemen op de aangesloten schijf. Een projectmap neemt haar bewaartermijn, favoriet en tags mee.
