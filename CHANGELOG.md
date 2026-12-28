@@ -1,5 +1,37 @@
 # Wat er veranderd is
 
+## Volgende versie
+
+- **Free Space is op Windows nu een echt programma.** Een eigen venster en een icoon bij de klok, zonder zwart venster en zonder browser. Sluiten is verbergen, helemaal stoppen doe je met een rechtse klik op het icoon.
+  - De catalogus is standaard alleen op die pc bereikbaar. Collega's laten meekijken zet je aan bij het icoon: "Bereikbaar voor andere toestellen".
+  - **Waarom:** gevraagd door Fred. En `FreeSpace.exe` startte niet: er ontbraken onderdelen van Python in het pakket.
+
+- **Meerdere catalogi en teams op Windows.** Bovenaan staat welke catalogus open is. Klik erop om te wisselen, een nieuwe catalogus te maken, of aan te sluiten bij een team op Home Assistant of een server. Het welkomstscherm vraagt dit nu ook, zoals op de Mac.
+  - Een catalogus weghalen haalt ze alleen uit de lijst. De gegevens blijven staan.
+  - Nog niet op Windows: een teamcatalogus gebruiken zonder verbinding.
+  - **Waarom:** gevraagd door Fred, op Windows kon je niet kiezen.
+
+- **Schijven van de Mac herkennen op Windows.** "Schijf indexeren" toont welke schijven aan de pc hangen en leest ze zelf in, met hun echte naam. Lijkt een schijf op een schijf uit de catalogus (naam, grootte, mappen bovenaan), dan vraagt Free Space één keer of het dezelfde is en onthoudt dat. De naam en de ID van de Mac blijven staan, dus ze komt er niet dubbel in. Aangesloten schijven staan bovenaan in de zijbalk.
+  - Nog niet: vanzelf inlezen bij het aansluiten.
+  - Een schijf in APFS of Mac OS Uitgebreid kan Windows niet lezen.
+  - **Waarom:** de Mac en Windows geven een schijf elk een andere ID (gevraagd door Fred).
+
+- **Stuur naar… op Windows.** Bestanden en mappen rechtstreeks naar een ander toestel op hetzelfde netwerk sturen: een andere Free Space, of een Mac, pc of telefoon met de gratis app LocalSend. Versleuteld, niet via internet. Tussen twee Free Spaces wordt elk bestand bij de ontvanger teruggelezen en vergeleken.
+  - Ook met de rechtermuisknop op een bestand, map of selectie in de catalogus, en in de zoekresultaten. De schijf moet aangesloten zijn.
+  - Ontvangen staat standaard uit. Staat het aan, dan vraagt Free Space bij elk verzoek of je het aanneemt. De bestanden komen in Downloads, er wordt nooit iets overschreven.
+  - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.
+  - Nog niet: dezelfde knop in de Mac-app, en verdergaan met een half bestand.
+  - **Waarom:** gevraagd door Fred, een AirDrop tussen Windows en Mac.
+
+- **Miniaturen maken op Windows**, na het inlezen of met de knop bij een aangesloten schijf. Ze passen in dezelfde catalogus als die van de Mac: wat er al is, wordt niet opnieuw gemaakt.
+  - Foto's, RAW, H.264 en wat Verkenner verder kan tonen. Voor H.265 (HEVC) moet de HEVC-extensie van Microsoft op de pc staan, tenzij de camera zelf een beeldje meegeeft. R3D, BRAW en MXF lukken meestal alleen op de Mac.
+
+- **Menubalk op Windows**, zoals op de Mac: Free Space, Wijzig en Catalogus, met Ctrl+1 tot Ctrl+9 om van catalogus te wisselen.
+
+- **Hersteld op Windows:** er wordt nu een reservekopie van de catalogus gemaakt, de catalogus doorgeven aan de Mac-app crasht niet meer, en teksten spreken over je pc en de Verkenner in plaats van over je Mac en Finder.
+
+- **Een catalogus alleen op dit toestel weigert je eigen computer niet meer.** De server hield het inlezen tegen als "Macs inlezen en overal tonen" uit stond, ook als niemand anders meekeek.
+
 ## 1.3.0
 
 - **Selecteren lukt weer altijd in de Mac-app.** Soms leek er niets te selecteren op een kaart, of koos je een andere map dan je aanklikte.

@@ -17,6 +17,7 @@ import hashlib
 import hmac
 import http.client
 import json
+import mmap
 import os
 import re
 import secrets
@@ -27,12 +28,14 @@ import struct
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
 GROUP, PORT = "224.0.0.167", 53317
 API = "/api/localsend/v2/"
 BLOCK = 1 << 20
+SMALL, TOGETHER = 4 << 20, 8            # bestanden kleiner dan 4 MB gaan met acht tegelijk
 MAX_JSON = 64 << 20
 TMP = ".freespace-ontvangst"
 SKIP = {".ds_store", "thumbs.db", "desktop.ini", ".localized"}
@@ -106,7 +109,22 @@ def make_cert():
 
 
 # ---------------------------------------------------------------- namen en schijf
-_RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.I)
+_RESERVED = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³]) *(\.|$)", re.I)
+
+
+def long_path(path):
+    """Windows weigert paden vanaf 260 tekens, behalve met \\\\?\\ ervoor. Elders verandert er niets."""
+    if sys.platform != "win32" or path.startswith("\\\\?\\"):
+        return path
+    path = os.path.abspath(path)
+    return "\\\\?\\UNC" + path[1:] if path.startswith("\\\\") else "\\\\?\\" + path
+
+
+def _short(path):
+    """Zonder dat voorvoegsel, om te tonen."""
+    if sys.platform != "win32" or not path.startswith("\\\\?\\"):
+        return path
+    return "\\" + path[7:] if path.startswith("\\\\?\\UNC\\") else path[4:]
 
 
 def safe_parts(name, windows=sys.platform == "win32"):
@@ -114,17 +132,17 @@ def safe_parts(name, windows=sys.platform == "win32"):
     Namen die Windows niet aankan, worden alleen op Windows aangepast."""
     out = []
     for p in str(name).replace("\\", "/").split("/"):
-        p = re.sub(r"[\x00-\x1f]", "_", p)
+        p = re.sub(r"[\x00-\x1f]", "_", p.encode("utf-8", "replace").decode())
         if windows:
             p = re.sub(r'[<>:"|?*]', "_", p).rstrip(". ")
         if p.strip(". ") == "" or p in ("", ".", ".."):
             continue
         if windows and _RESERVED.match(p):
             p = "_" + p
-        while len(p.encode("utf-8", "replace")) > 240:
+        while len(p.encode()) > 240:
             stem, ext = os.path.splitext(p)
             p = stem[:-1] + ext if len(stem) > 1 else p[:60]
-        out.append(p.encode("utf-8", "replace").decode())
+        out.append(p)
     return out or ["bestand"]
 
 
@@ -152,6 +170,10 @@ def place(tmp, path):
             os.close(os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY))      # de naam is nu van ons
         except FileExistsError:
             continue
+        except PermissionError:
+            if os.path.isdir(p):                        # Windows zegt dit als er een map met die naam staat
+                continue
+            raise
         try:
             os.replace(tmp, p)
         except OSError:
@@ -173,8 +195,37 @@ def _no_cache(f):
         pass
 
 
+def _open_unbuffered(path):
+    """Windows: openen met FILE_FLAG_NO_BUFFERING, dan komt elke byte van de schijf. None als de schijf dat niet kan."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+    k.CreateFileW.restype = w.HANDLE
+    # lezen, delen met iedereen, moet bestaan, NO_BUFFERING | SEQUENTIAL_SCAN
+    hd = k.CreateFileW(long_path(path), 0x80000000, 7, None, 3, 0x20000000 | 0x08000000, None)
+    if hd == w.HANDLE(-1).value:
+        if ctypes.get_last_error() == 87:               # ERROR_INVALID_PARAMETER: niet ondersteund
+            return None
+        raise ctypes.WinError(ctypes.get_last_error())
+    return os.fdopen(msvcrt.open_osfhandle(hd, os.O_RDONLY | os.O_BINARY), "rb", buffering=0)
+
+
 def disk_hash(path):
     h = hashlib.sha256()
+    f = _open_unbuffered(path) if sys.platform == "win32" else None
+    if f:
+        with f, mmap.mmap(-1, BLOCK) as m, memoryview(m) as v:      # mmap: het geheugen moet op een sectorgrens beginnen
+            done = 0
+            while True:
+                n = f.readinto(m)
+                h.update(v[:n])
+                done += n
+                if n < BLOCK:                           # einde; verder lezen mag niet meer vanaf hier
+                    if done != os.fstat(f.fileno()).st_size:
+                        raise OSError("bestand niet volledig teruggelezen")
+                    return h.hexdigest()
     with open(path, "rb", buffering=0) as f:
         _no_cache(f)
         while True:
@@ -188,7 +239,7 @@ def collect(paths):
     """Bestanden en mappen > [(pad, naam bij de ontvanger, grootte, datum)]. Koppelingen worden niet gevolgd."""
     out = []
     for top in paths:
-        top = os.path.abspath(top)
+        top = long_path(os.path.abspath(top))
         base = os.path.dirname(top)
         if os.path.isdir(top):
             for d, dirs, files in os.walk(top):
@@ -432,29 +483,61 @@ class Node:
             raise SendError({403: "Geweigerd door de ontvanger", 409: "De ontvanger is al iets aan het ontvangen",
                              401: "De ontvanger vraagt een pincode", 507: "Te weinig plaats bij de ontvanger"}.get(code, f"De ontvanger antwoordt met fout {code}"))
         sid, tokens = r["sessionId"], r["files"]
-        total, done, sent, failed, checked = sum(by[k][2] for k in tokens), 0, 0, [], True
-        for k, token in tokens.items():
+        total, passed, lock = sum(by[k][2] for k in tokens), {}, threading.Lock()
+        stop = threading.Event()
+        halted = lambda: stop.is_set() or cancelled()
+
+        def one(k):
+            """(reden van mislukken of None, teruggelezen en gelijk)"""
             p, n, size = by[k]
+
+            def step(b):
+                with lock:
+                    passed[k] = b
+                    if progress:
+                        progress(sum(passed.values()) + before[0], total, n)
             err = None
             for attempt in range(2):
+                if halted():
+                    return "Gestopt", False
                 try:
-                    ok = self._put(peer, sid, k, token, p, size, lambda b: progress and progress(done + b, total, n), cancelled)
-                    checked = checked and ok
-                    err = None
-                    break
+                    return None, self._put(peer, sid, k, tokens[k], p, size, step, halted)
                 except (OSError, http.client.HTTPException, SendError) as e:
                     err = str(e) or type(e).__name__
-                    if cancelled():
-                        try:
-                            self._call(peer, "cancel?" + urlencode({"sessionId": sid}), timeout=5)
-                        except (OSError, SendError, ValueError, http.client.HTTPException):
-                            pass
-                        raise SendError("Gestopt") from e
-            done += size
-            if err:
-                failed.append((n, err))
-            else:
-                sent += 1
+            return err, False
+
+        # Elk bestand is een eigen verzoek, en op wifi duurt een antwoord al snel 100 ms: kleine bestanden gaan samen.
+        # Grote één voor één, zodat een harde schijf niet heen en weer moet springen.
+        before, sent, failed, checked = [0], 0, [], True
+        groups, small = [], []
+        for k in tokens:
+            if by[k][2] < SMALL:
+                small.append(k)
+            if by[k][2] >= SMALL or len(small) == 64:
+                groups += [small] * bool(small) + [[k]] * (by[k][2] >= SMALL)
+                small = []
+        groups += [small] * bool(small)
+        with ThreadPoolExecutor(TOGETHER) as pool:
+            for g in groups:
+                try:
+                    for k, (err, ok) in zip(g, pool.map(one, g)):
+                        checked = checked and ok
+                        if err:
+                            failed.append((by[k][1], err))
+                        else:
+                            sent += 1
+                except BaseException:                   # bv. een fout in progress: de andere niet laten doorlopen
+                    stop.set()
+                    raise
+                if cancelled():
+                    try:
+                        self._call(peer, "cancel?" + urlencode({"sessionId": sid}), timeout=5)
+                    except (OSError, SendError, ValueError, http.client.HTTPException):
+                        pass
+                    raise SendError("Gestopt")
+                with lock:
+                    before[0] += sum(by[k][2] for k in g)
+                    passed.clear()
         failed += [(by[k][1], "niet aangenomen door de ontvanger") for k in by if k not in tokens]
         if failed:                                      # de ontvanger wacht anders op de rest
             try:
@@ -535,10 +618,10 @@ def _when(meta):
 
 class _Session:
     def __init__(self, ip, dest, files, on_done):
-        self.id, self.ip, self.dest, self.files, self.on_done = secrets.token_urlsafe(18), ip, dest, files, on_done
+        self.id, self.ip, self.dest, self.files, self.on_done = secrets.token_urlsafe(18), ip, long_path(dest), files, on_done
         self.lock, self.active, self.last, self.ended = threading.Lock(), 0, time.time(), False
         self.tops, self.placed = {}, []
-        self.tmp = os.path.join(dest, TMP, self.id)
+        self.tmp = os.path.join(self.dest, TMP, self.id)
         os.makedirs(self.tmp)
 
     def over(self):
@@ -554,13 +637,17 @@ class _Session:
                 return
             self.ended = True
             left = [("/".join(f["parts"])) for f in self.files.values() if f["state"] != "klaar"]
-        shutil.rmtree(self.tmp, ignore_errors=True)     # alleen onze eigen halve bestanden
+        self.clean()
+        if self.on_done:
+            self.on_done({"placed": list(self.placed), "missing": left})
+
+    def clean(self):
+        """Alleen onze eigen halve bestanden."""
+        shutil.rmtree(self.tmp, ignore_errors=True)
         try:
             os.rmdir(os.path.dirname(self.tmp))
         except OSError:
             pass
-        if self.on_done:
-            self.on_done({"placed": list(self.placed), "missing": left})
 
     def target(self, parts):
         """Plek van een bestand. De bovenste map is per verzending altijd nieuw, dus nooit door elkaar met wat er al staat."""
@@ -610,7 +697,7 @@ class _Session:
             with self.lock:
                 if self.ended:
                     return 403, None
-            self.placed.append(place(tmp, self.target(f["parts"])))
+            self.placed.append(_short(place(tmp, self.target(f["parts"]))))
             ok = True
             return 200, got
         finally:
@@ -625,7 +712,7 @@ class _Session:
                 except OSError:
                     pass
                 if self.ended:                          # op Windows kan een open bestand bij het stoppen nog niet weg
-                    shutil.rmtree(self.tmp, ignore_errors=True)
+                    self.clean()
             if all_done:
                 self.end()
 
@@ -644,6 +731,7 @@ class _Server(ThreadingHTTPServer):
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    _read = None
 
     def setup(self):
         self.request.settimeout(60)
@@ -664,6 +752,21 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
         self.end_headers()
         self.wfile.write(raw)
+        if code >= 400:
+            self.drain()
+
+    def drain(self):
+        """Een korte rest van het verzoek nog lezen. Anders breekt Windows de verbinding af en komt ons antwoord niet aan."""
+        try:
+            self.request.settimeout(2)
+            read, n = self._read or self.reader(), 0
+            while n < BLOCK:
+                b = read(BLOCK - n)
+                if not b:
+                    break
+                n += len(b)
+        except (OSError, ValueError):
+            pass
 
     def reader(self):
         """read(n) voor de inhoud, met Content-Length of in stukken (chunked)."""
@@ -687,6 +790,7 @@ class _Handler(BaseHTTPRequestHandler):
                 if not st["left"]:
                     self.rfile.readline(10)
                 return b
+            self._read = read
             return read
         st = {"left": max(0, int(self.headers.get("Content-Length") or 0))}
 
@@ -698,6 +802,7 @@ class _Handler(BaseHTTPRequestHandler):
                 raise ConnectionError("verbinding verbroken")
             st["left"] -= len(b)
             return b
+        self._read = read
         return read
 
     def json_body(self):
@@ -721,6 +826,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.answer(404)
 
     def do_POST(self):
+        self._read = None                               # een verbinding kan meer dan één verzoek dragen
         node, u = self.server.node, urlparse(self.path)
         ip, q = self.client_address[0], {k: v[0] for k, v in parse_qs(u.query).items()}
         if not u.path.startswith(API):

@@ -51,14 +51,8 @@ jobs:
       - name: FreeSpace.exe bouwen
         shell: bash
         run: |
-          pip install pyinstaller pillow
-          pyinstaller --onefile --name FreeSpace --icon free_space/icon.png \
-            --add-data "free_space/app;app" windows/launcher.py
-          mkdir -p out/FreeSpace
-          cp dist/FreeSpace.exe out/FreeSpace/
-          cp LICENSE out/FreeSpace/LICENSE.txt
-          printf 'Free Space voor Windows\r\n\r\nDubbelklik op FreeSpace.exe. De catalogus opent in je browser op http://localhost:8099.\r\nLaat het zwarte venster open zolang je Free Space gebruikt.\r\nKrijg je een melding van Windows (SmartScreen): klik op "Meer informatie" en dan op "Toch uitvoeren".\r\n' > out/FreeSpace/LEESMIJ.txt
-          cd out && 7z a ../FreeSpace-windows.zip FreeSpace
+          python windows/build.py
+          cp windows/build/FreeSpace-windows.zip .
       - name: Aan de release hangen
         if: github.event_name == 'release'
         shell: bash

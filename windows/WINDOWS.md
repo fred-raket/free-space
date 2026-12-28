@@ -4,7 +4,8 @@ Voor Claude Code op Freds Windows-laptop. Lees ook `CLAUDE.md` (afspraken: Neder
 
 ## Wat er al is
 
-- `windows/launcher.py`: start de server en opent de catalogus in de browser (`FreeSpace.exe`, gebouwd met PyInstaller in `.github/workflows/release.yml`).
+- `windows/launcher.py`: het programma. Eigen venster (pywebview, WebView2), icoon bij de klok (pystray), server in hetzelfde proces. Gegevens en `app.log` in `%APPDATA%\FreeSpace`. Zonder pywebview of WebView2: de browser.
+- `windows/build.py`: maakt `windows/build/FreeSpace/FreeSpace.exe` en de zip, met een eigen omgeving in `windows/.venv`. Ook gebruikt in `release.yml` (daar nog niet gedraaid). Testen naast de gewone versie: `FREESPACE_INSTANCE=test` en een andere `APPDATA`.
 - `free_space/app/`: server, catalogus en pagina. Alleen de Python-standaardbibliotheek. Werkt op Windows.
 - `free_space/app/send.py`: bestanden sturen en ontvangen volgens het LocalSend-protocol v2. Getest op de Mac (Python 3.9 en 3.12, ook met LocalSend CLI 1.19.1). **Nog nooit op Windows gedraaid.** Nog niet gekoppeld aan de server of de pagina.
 - Alles in `mac/` is Swift en werkt alleen op de Mac. Niet aanpassen vanaf Windows.
@@ -17,11 +18,23 @@ Voor Claude Code op Freds Windows-laptop. Lees ook `CLAUDE.md` (afspraken: Neder
 3. Windows naar Mac: Fred start op de Mac hetzelfde `ontvang --ja`, op de laptop `python windows/stuurtest.py proef <naam of adres van de Mac>`.
 4. Noteer: vinden ze elkaar vanzelf, wat vraagt de firewall, hoeveel MB/s, wat ging mis.
 
-Let op bij Windows: lange paden (meer dan 260 tekens), verboden namen (`safe_parts`), een open bestand kan niet weg, `disk_hash` leest op Windows misschien uit het geheugen in plaats van van de schijf (`_no_cache` doet daar nog niets; mogelijk met `FILE_FLAG_NO_BUFFERING` via `ctypes`).
+Stand op 28 december 2026 (Windows 10, Python 3.12.10):
+- Punt 1 klaar: zelftest `ALLES OK`.
+- Punt 3 klaar (28 december 2026, Windows naar Mac over wifi): vanzelf gevonden, 203 bestanden aangekomen, teruggelezen en gelijk. Groot bestand ongeveer 17 MB/s. Kleine bestanden gingen traag (5 per seconde, een antwoord over wifi duurt 100 ms), daarom gaan bestanden onder 4 MB nu met acht tegelijk (`SMALL`, `TOGETHER`): 200 bestanden in 8 s in plaats van 38 s.
+- Punt 2 klaar (28 december 2026, Mac naar Windows over wifi, netwerk stond op Openbaar): vanzelf gevonden, 203 bestanden aangekomen, teruggelezen en gelijk. Groot bestand ongeveer 30 MB/s. De Mac had nog de oude `send.py` (kleine bestanden een voor een).
+- Knop Stuur naar... op Windows GEBOUWD (28 december 2026, niet getest door Fred): `windows/sharing.py` (`Sharing`: toestel alleen op het netwerk als het venster open staat, er iets loopt of ontvangen aan staat; vraag bij elk verzoek; na weigeren 30 s stil voor dat adres), `share_command` in `launcher.py`, `winSend` in de pagina (eigen venster `#sendBg`, los van `modal()`). Instelling `receive` in `app.json`, standaard uit. Getest met een tweede toestel op dezelfde pc. Nog te doen: de exe met de Mac en met LocalSend op een telefoon, de knop in de Mac-app (op de Mac). Vanuit de catalogus: rechtermuisknop (`#ctx` in de pagina, `sendItems` > `send_items` in `launcher.py`, `disks.inside` houdt elk pad binnen de schijf).
+- Hersteld in `send.py`: paden van meer dan 260 tekens (`long_path`, ervoor `\\?\`), namen als `con .txt` en met een kapot teken, een map met de naam van een bestand, een weigering die soms niet aankwam (`drain`).
+- `disk_hash` leest op Windows nu van de schijf zelf (`FILE_FLAG_NO_BUFFERING`, `_open_unbuffered`): 631 MB/s, uit het geheugen 798 MB/s. Kan een schijf het niet, dan gewoon lezen.
+- De wifi van de laptop stond op Openbaar. Toestaan voor privénetwerken werkt pas als dat netwerk op Privé staat.
+
+Let op bij Windows: een open bestand kan niet weg.
 
 ## Daarna, pas als Fred het vraagt
 
-2. Eigen venster (WebView2) en een icoon in de taakbalk, in plaats van de browser.
+2. GEBOUWD 28 december 2026 (niet getest door Fred): eigen venster en icoon bij de klok. Nog na te kijken: de kiezer met een echte schijf, afmelden met het venster open, "Bereikbaar voor andere toestellen", een pc zonder WebView2.
+   - Miniaturen (28 december 2026, niet getest door Fred): `windows/thumbs.py` (`make` per bestand, `worker` = `FreeSpace.exe --miniaturen` in een eigen proces, `Maker` met tijdslimiet van 30 s), `App.thumbs`/`make_thumbs` in `launcher.py`, `winThumbs` in de pagina. Getest met zelfgemaakte JPG, PNG, TIFF, H.264 en nagebootste NEF/CR3, niet met echte camerabestanden, HEIC of HEVC. Fred wil geen menu Venster op Windows.
+   - Schijven en menubalk (28 december 2026, niet getest door Fred, nog niet met een echte schijf): `windows/disks.py` (aangesloten schijven, `candidates`, `scan` met de regels van `Indexer.swift`, `upload`), `disk_list`/`disk_index`/`watch_disks` in `launcher.py`, `winDiskDialog`/`winMenus` in de pagina. De koppeling serienummer > schijf staat per catalogus in `app.json` (`disks`). De ID in de catalogus (`vol:` van de Mac) nooit overschrijven; een nieuwe schijf krijgt `web:<naam>`, die koppelt de Mac-app zelf. Na te kijken met een echte schijf: namen met accenten (de Mac kan é anders schrijven dan Windows, dan lijkt een bestand verwijderd en nieuw). In Python nooit `localhost`, wel `127.0.0.1` (scheelt 2 s per vraag).
+   - Catalogi en teams (28 december 2026, niet getest door Fred): `windows/catalogs.py` (lijst, zoeken op het netwerk), `App.command` in `launcher.py` (zelfde berichten als de Mac-app, `Bridge`), `winPrefs`/`catalogDialog` in de pagina. Elke catalogus heeft een eigen proces (`FreeSpace.exe --server`), een team loopt via `CATALOG_PROXY`. Nog niet: werkkopie zonder verbinding (`Sync.swift`), een team terugvinden op een nieuw IP-adres. Getest met een nagemaakt team op dezelfde pc, niet met Home Assistant.
 3. Schijven herkennen en inlezen.
 4. Kaarten kopiëren met Wrangle. Dezelfde regels als op de Mac: nooit overschrijven, altijd controleren, een kaart nooit wissen.
 5. Miniaturen, toestel en plaats, updates.
@@ -29,3 +42,20 @@ Let op bij Windows: lange paden (meer dan 260 tekens), verboden namen (`safe_par
 Nieuwe dingen die op Mac en Windows hetzelfde moeten doen, komen in Python in `free_space/app/`.
 
 Nog geen schijven of kaarten van Fred gebruiken. Formatteer of herstel nooit een schijf.
+
+## Opdracht voor de Mac: "Stuur naar…" in de Mac-app
+
+Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets stuk is:
+
+1. `python3 windows/stuurtest.py zelftest` moet `ALLES OK` geven (`send.py` is op Windows gewijzigd, ook voor de Mac).
+2. `bash mac/build.sh`, en kijken of de app gewoon werkt: `index.html` en `server.py` zijn ook gewijzigd. `inMacApp()`, `IS_WINAPP` en `inAppShell()` niet door elkaar halen.
+
+Daarna de knop:
+
+- De motor `free_space/app/send.py` zit al in de Mac-app (`Resources/server`). De stand en de regels staan in `windows/sharing.py` (`Sharing`): het deel zonder Windows naar `free_space/app/sharing.py` verhuizen, zodat Mac en Windows hetzelfde gebruiken. `downloads()` en `mark()` zijn per systeem (op de Mac: `com.apple.quarantine`).
+- De app start het met `LocalServer.python` als eigen proces, met JSON per regel over stdin en stdout. Stopt de app, dan stopt het proces ook.
+- De pagina heeft het venster al (`winSend`, `sendOpen`, `#sendBg`). Berichten: `sendOpen`, `sendClose`, `sendPick`, `sendClear`, `sendFind`, `sendGo`, `sendStop`, `recvSet`, `recvAnswer`, `recvStop`, `recvFolder`. Bestanden kiezen doet de app zelf (`NSOpenPanel` als blad), de pagina krijgt geen pad. "deze pc" en de zin over Windows aanpassen voor de Mac.
+- Fred gebruikt het vooral met de rechtermuisknop: "Stuur naar…" op een bestand, map of selectie. Op de Mac in het bestaande menu (`showContextMenu` in `MainWindow.swift`, bericht `context`), daarna hetzelfde venster met die bestanden al gekozen. De knop bovenaan (`#btnSend`) komt er ook.
+- `Info.plist`: `NSLocalNetworkUsageDescription`, anders krijgt de app op een nieuwe macOS geen toegang tot het lokale netwerk.
+- Zelfde regels: ontvangen standaard uit, elk verzoek vragen, nooit overschrijven, altijd teruglezen.
+- Testen met Free Space op de Windows-laptop, in beide richtingen.

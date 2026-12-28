@@ -16,6 +16,7 @@ import uuid
 import os
 import re
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -42,7 +43,7 @@ PRESENCE = {}
 # Volgnummer: verhoogt na elke wijziging, zodat de Mac-app weet of er iets nieuws te halen is.
 GEN = {"start": int(time.time()), "n": 0}
 EXPORT = {"gen": None, "lock": threading.Lock()}
-EXPORT_PATH = os.path.join(os.environ.get("TMPDIR", "/tmp"), "schijfcatalogus-export.db")
+EXPORT_PATH = os.path.join(tempfile.gettempdir(), "schijfcatalogus-export.db")
 STATIC = os.path.join(catalog.HERE, "static")
 LOCAL_INDEX = "--no-local-index" not in sys.argv
 
@@ -95,7 +96,7 @@ def restore_if_missing():
 
 def backup_to_share():
     """Reservekopie van de index in de gedeelde map share (alleen als die echt gekoppeld is)."""
-    if not share_mounted():
+    if not share_mounted() and os.environ.get("CATALOG_BACKUP") != "1":      # CATALOG_BACKUP: gewone map (Windows)
         return False
     try:
         sqlite_copy(catalog.DB_PATH, BACKUP_DB)
@@ -117,7 +118,8 @@ NEED_FULL_REFRESH = catalog.upgrade(_main)
 _n = _main.execute("SELECT COUNT(*) FROM disks").fetchone()[0]
 _main.close()
 log(f"Index: {catalog.DB_PATH} ({_n} schijven)")
-log(f"Map share gekoppeld: {'ja' if share_mounted() else 'nee (geen reservekopie mogelijk)'}")
+if os.environ.get("CATALOG_BACKUP") != "1":
+    log(f"Map share gekoppeld: {'ja' if share_mounted() else 'nee (geen reservekopie mogelijk)'}")
 
 
 # Elke thread (elk verzoek, de achtergrondtaak) krijgt een eigen databaseverbinding.
@@ -1274,7 +1276,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(catalog.check(con, body["info"]))
         # Upload in stukken: start -> chunk (meerdere keren) -> finish
         # Upload in stukken: start -> chunk (meerdere keren) -> finish. Alles gaat via de staging-tabel.
-        if not LOCAL and u.path in ("/api/upload_start", "/api/upload") \
+        # een catalogus alleen op dit toestel (CATALOG_BIND=local) leest het eigen toestel altijd in
+        if not LOCAL and os.environ.get("CATALOG_BIND") != "local" and u.path in ("/api/upload_start", "/api/upload") \
                 and str((body.get("info") or {}).get("uuid") or "").startswith("mac:") and not catalog.macs_allowed(con):
             # Macs worden hier niet ingelezen (instelling uit): ieder ziet zijn eigen Mac live in de app.
             return self.send_json({"error": "In deze catalogus worden Macs niet ingelezen. Je eigen Mac zie je live in de app.",
@@ -1489,6 +1492,10 @@ class Handler(BaseHTTPRequestHandler):
             con.commit()
             return self.send_json({"ok": True})
         self.send_json({"error": "onbekend"}, 404)
+
+
+if sys.platform == "win32":
+    ThreadingHTTPServer.allow_reuse_address = False     # anders kunnen op Windows twee programma's dezelfde poort delen
 
 
 if __name__ == "__main__":

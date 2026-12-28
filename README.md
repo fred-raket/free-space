@@ -70,7 +70,7 @@ Ga naar **[Releases](https://github.com/fred-raket/free-space/releases/latest)**
 
 - **Mac:** `FreeSpace-mac.dmg`. Open het en sleep Free Space naar Apps.
   De eerste keer zegt macOS dat de app niet geopend kan worden, omdat ze niet bij Apple geregistreerd is. Ga dan naar Systeeminstellingen, Privacy en beveiliging, en klik onderaan op **Open toch**. Dat hoeft maar één keer.
-- **Windows:** `FreeSpace-windows.zip`. Pak uit en dubbelklik op `FreeSpace.exe`. De catalogus opent in je browser.
+- **Windows:** `FreeSpace-windows.zip`. Pak uit, zet de hele map op een vaste plek en dubbelklik op `FreeSpace.exe`. Free Space opent in een eigen venster en blijft klaarstaan bij de klok.
   Krijg je een blauwe melding van Windows, klik dan op **Meer informatie** en **Toch uitvoeren**.
 
 ## Kies hoe je het gebruikt
@@ -80,7 +80,7 @@ Ga naar **[Releases](https://github.com/fred-raket/free-space/releases/latest)**
 | **Alleen een Mac** | De Mac-app. Bij de eerste start staat er meteen een catalogus "Mijn schijven" op je Mac. Geen server nodig. |
 | **Home Assistant** (thuis of klein team) | De add-on op Home Assistant, plus de Mac-app op elke Mac. |
 | **Server met Docker** (Synology, QNAP, Unraid, Linux) | De container, plus de Mac-app op elke Mac. Collega's zonder Mac gebruiken de webpagina. |
-| **Windows** | De losse versie (Python) of een server met Docker. Indexeren gebeurt via de browser (Chrome of Edge). |
+| **Windows** | Eigen programma (`FreeSpace.exe`), de losse versie (Python) of een server met Docker. Een schijf inlezen doe je in het venster zelf. |
 
 ### Mac-app zelf bouwen (voor ontwikkelaars)
 
@@ -199,7 +199,7 @@ Start small and add a server later. Nothing needs to be indexed again.
 Go to **[Releases](https://github.com/fred-raket/free-space/releases/latest)**:
 
 - **Mac:** `FreeSpace-mac.dmg`. Open it and drag Free Space to Applications. The first time, macOS blocks the app because it is not registered with Apple: go to System Settings, Privacy & Security, and click **Open Anyway** (only once).
-- **Windows:** `FreeSpace-windows.zip`. Unzip and double-click `FreeSpace.exe`; the catalogue opens in your browser. If Windows SmartScreen warns you, click **More info** and **Run anyway**.
+- **Windows:** `FreeSpace-windows.zip`. Unzip, keep the whole folder together and double-click `FreeSpace.exe`; Free Space opens in its own window and stays ready next to the clock. If Windows SmartScreen warns you, click **More info** and **Run anyway**.
 
 ## Choose your setup
 
@@ -208,7 +208,7 @@ Go to **[Releases](https://github.com/fred-raket/free-space/releases/latest)**:
 | **Just a Mac** | The Mac app. On first launch it creates a catalogue "Mijn schijven" on your Mac. No server needed. |
 | **Home Assistant** | The add-on, plus the Mac app on every Mac. |
 | **Server with Docker** (Synology, QNAP, Unraid, Linux) | The container, plus the Mac app on every Mac. Others use the web page. |
-| **Windows** | The standalone version (Python) or a Docker server. Indexing happens in the browser (Chrome or Edge). |
+| **Windows** | Its own program (`FreeSpace.exe`), the standalone version (Python) or a Docker server. You index a disk in the window itself. |
 
 Build the Mac app: `cd mac && bash build.sh` (needs macOS 12+ and `xcode-select --install`).
 Home Assistant: add `https://github.com/fred-raket/free-space` as an add-on repository.

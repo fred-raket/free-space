@@ -142,6 +142,7 @@ def zelftest():
     for i in range(100):
         fill(os.path.join(src, "Project", "foto", f"{i}.CR3"), 20000)
     fill(os.path.join(src, "Project", "leeg.bin"), 0)
+    fill(os.path.join(send.long_path(src), "Project", *["een lange mapnaam %d" % i for i in range(15)], "diep.mov"), 3 << 20)     # meer dan 260 tekens
     los = os.path.join(src, "los.mp4")
     fill(los, 5 << 20)
     os.utime(los, (1.7e9, 1.7e9))
@@ -150,7 +151,7 @@ def zelftest():
     b = send.Node(os.path.join(base, "nb"), "B", ask=lambda r: accept[0], port=0, multicast_port=53399, on_done=done.append).start()
 
     def hashes(d):
-        return {os.path.relpath(os.path.join(p, f), d): send.disk_hash(os.path.join(p, f)) for p, _, fs in os.walk(d) for f in fs}
+        return {os.path.relpath(os.path.join(p, f), d): send.disk_hash(os.path.join(p, f)) for p, _, fs in os.walk(d) for f in fs} if d == send.long_path(d) else hashes(send.long_path(d))
 
     def req(path, body, raw=False):
         c = a._connect(p, 20)
@@ -197,7 +198,8 @@ def zelftest():
         ok("opgeruimd na stoppen", sorted(os.listdir(dst)) == now)
         fails("ander toestel op dat adres", dict(p, fingerprint="0" * 64), [los])
         names = ["../../weg.txt", "/etc/weg.txt", "C:\\Windows\\weg.txt", "..\\..\\x.txt", "con.txt", "a:b.txt", "", "x" * 400 + ".mov",
-                 "map/../../../y.txt", "nul\0.txt", ".. /z.txt", "eind. ", "LPT1", "clip?.mov"]
+                 "map/../../../y.txt", "nul\0.txt", ".. /z.txt", "eind. ", "LPT1", "clip?.mov", "con .txt", "half\ud800.txt", "bezet.mov"]
+        os.mkdir(os.path.join(dst, "bezet.mov"))         # een map met de naam van een bestand
         outside = set(os.listdir(base))
         code, urls = offer([{"fileName": n, "size": 5} for n in names])
         codes = [req(u, b"hallo", True)[0] for u in urls]
@@ -217,7 +219,7 @@ def zelftest():
     finally:
         a.stop()
         b.stop()
-        shutil.rmtree(base, ignore_errors=True)
+        shutil.rmtree(send.long_path(base), ignore_errors=True)
     print("ALLES OK" if not bad else f"{len(bad)} FOUT: {bad}")
     return not bad
 
