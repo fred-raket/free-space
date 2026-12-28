@@ -46,11 +46,17 @@ Nog geen schijven of kaarten van Fred gebruiken. Formatteer of herstel nooit een
 ## Opdracht voor de Mac: "Stuur naar…" in de Mac-app
 
 GEBOUWD 28 december 2026 op de Mac, nog niet getest met de Windows-laptop:
-- `sharing.py` staat nu in `free_space/app/`, voor Mac en Windows. Op Windows is dit nog niet gedraaid: eerst `windows/build.py` en de knop opnieuw nakijken. `downloads()` en `mark()` kiezen zelf per systeem.
+- `sharing.py` staat nu in `free_space/app/`, voor Mac en Windows. Op Windows gedraaid op 28 december 2026: zelftest `ALLES OK`, `windows/build.py` werkt. `downloads()` en `mark()` kiezen zelf per systeem.
 - De Mac-app: `mac/Sources/Share.swift` start `sharing.py` als eigen proces (`main()`, één JSON per regel).
 - `send.py`: een afgewerkte verbinding bleef open staan (`_Handler.finish`). Hersteld, ook voor Windows; zelftest op de Mac `ALLES OK`.
-- Ontvangen heeft nu drie standen (`MODES`): zolang het venster open is (standaard, beslist door Fred), altijd, nooit. Op Windows aangepast maar NIET gedraaid: `make_sharing(window)`, `receive_mode`, `set_receive`, `show`/`_hide` en het menu in `launcher.py`. Windows vraagt nu dus al bij de eerste start om toegang tot het netwerk.
+- Ontvangen heeft nu drie standen (`MODES`): zolang het venster open is (standaard, beslist door Fred), altijd, nooit. Op Windows getest met een tweede toestel op dezelfde pc: open, dicht, klein in de taakbalk, altijd, nooit, sluiten tijdens een vraag, herstart, starten met `--achtergrond`. `App.seen` kijkt naar het venster zelf (sluiten en meteen openen loopt in twee draden). Windows vraagt nu dus al bij de eerste start om toegang tot het netwerk.
 - Nog te doen: beide richtingen met de laptop, en LocalSend op een telefoon.
+- Hersteld op Windows: het groene bolletje bij een aangesloten schijf (`diskOn(d)` in `diskCard`). Freds T7 en T9 (exFAT) zijn op 28 december 2026 op de laptop ingelezen en gekoppeld, zonder dubbele schijven.
+- GEBOUWD op Windows, 28 december 2026: map kiezen bij ontvangst (`Sharing.choose`, `custom`, `pick`; `recvPlace` en `recvPick`, `recvFolder` in `app.json`) en uitwerpen (`windows/eject.py`, `App.eject`, `winEjected`). Uitwerpen is alleen met een nagemaakte schijf getest; Freds T7 en T9 worden wel als USB-schijf herkend. `App.dialog` zet de werkmap terug, anders houdt een keuzevenster de schijf vast.
+
+**Nog te doen op de Mac:**
+- Map kiezen bij ontvangst: `Share.swift` geeft bij de start `pick: true` en `custom` (laatste eigen map, bewaard door de app) mee, opent bij `recvPick` een `NSOpenPanel` als blad en stuurt dan `{"cmd": "recvPlace", "custom": true, "path": ...}`. `recvPlace` van de pagina doorgeven zonder `path`. `recvFolder` opent `result.dest`. Zolang `pick` niet meegegeven wordt, verandert er niets.
+- Rechtermuisknop: `contextmenu` in `index.html` wacht op `clickItem` voor het menu komt. Op Windows kon het menu daardoor bij het vorige bestand horen (trage catalogus, meteen iets anders aanklikken). Nakijken en herstellen op de Mac.
 
 Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets stuk is:
 

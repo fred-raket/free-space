@@ -19,6 +19,7 @@ import webbrowser
 
 import catalogs
 import disks
+import eject
 import thumbs
 
 BUNDLED = hasattr(sys, "_MEIPASS")
@@ -241,6 +242,7 @@ class App:
         self.thumb_stop = {}                            # naam > Event, zolang er miniaturen gemaakt worden of wachten
         self.thumb_turn = threading.Lock()              # één schijf tegelijk
         self.sharing = None                             # sturen naar en ontvangen van andere toestellen
+        self.seeing = threading.Lock()
         self.window = self.tray = None
         self.quitting = False
         self.ready = threading.Event()
@@ -253,8 +255,7 @@ class App:
         if not self.ready.wait(30) or self.quitting:
             return
         self.window.show()
-        if self.sharing:
-            self.sharing.window(True)
+        self.seen()
         hwnd = self.window.native.Handle.ToInt64()
         u = ctypes.windll.user32
         if u.IsIconic(ctypes.c_void_p(hwnd)):
@@ -270,11 +271,16 @@ class App:
 
     def _hide(self):
         self.window.hide()
-        if self.sharing:
-            threading.Thread(target=self.sharing.window, args=(False,), daemon=True).start()
+        self.seen()
         if not prefs.get("told_hidden"):
             save_settings(told_hidden=True)
             self.tray.notify("Free Space blijft klaarstaan bij de klok. Helemaal stoppen kan met een rechtse klik op het icoon.", "Free Space")
+
+    def seen(self):
+        """Ontvangen hangt af van het venster. Kijkt naar het venster zelf: sluiten en meteen weer openen gebeurt in twee draden door elkaar."""
+        if self.sharing:
+            with self.seeing:
+                self.sharing.window(bool(self.window.native.Visible))
 
     def resized(self, width, height):
         self.size = (width, height)
@@ -369,7 +375,46 @@ class App:
         self.thumb_state = {**{d["name"]: {"state": "done"} for d, v in on if [self.selected["id"], v["id"]] in done},
                             **{n: s for n, s in self.thumb_state.items() if n in self.thumb_stop}}
         self.push_thumbs()
-        self.js("winMounted", [{"uuid": d["uuid"], "name": d["name"], "letter": v["letter"], "total": v["capacity"], "free": v["free"]} for d, v in on])
+        self.js("winMounted", [{"uuid": d["uuid"], "name": d["name"], "letter": v["letter"], "total": v["capacity"], "free": v["free"], "eject": eject.external(v["letter"])} for d, v in on])
+
+    def dialog(self, *a, **k):
+        """Een bestand of map kiezen. Windows maakt die map tot werkmap van het programma, en dan kan de schijf niet meer uit."""
+        try:
+            return self.window.create_file_dialog(*a, **k)
+        finally:
+            os.chdir(DATA)
+
+    def eject(self, name):
+        here, links = self.catalog_disks(), self.links(self.selected)
+        v = next((v for v in disks.mounted() if (disks.remembered(links, v, here) or {}).get("name") == name), None)
+        error, s = "", self.sharing
+        inside = lambda p: os.path.splitdrive(p)[0].upper() == v["letter"].upper()
+        try:
+            if not v:
+                raise OSError("Ze hangt niet meer aan deze pc.")
+            if self.scanning.locked():
+                raise OSError("Er wordt nog een schijf ingelezen. Wacht tot dat klaar is.")
+            if s.job and any(inside(p) for p in s.paths) or s.incoming and inside(s.last_dest):
+                raise OSError("Er worden nog bestanden verstuurd of ontvangen.")
+            os.chdir(DATA)
+            # het beeldje dat bezig is houdt een bestand open. Ook van een andere partitie op dezelfde schijf: die gaat mee uit
+            disk, stops = eject.number("\\\\.\\" + v["letter"]), []
+            for o in disks.mounted():
+                d = disks.remembered(links, o, here)
+                if d and d["name"] in self.thumb_stop and eject.number("\\\\.\\" + o["letter"]) == disk:
+                    stops.append(d["name"])
+                    self.thumb_stop[d["name"]].set()
+            end = time.time() + 8
+            while any(n in self.thumb_stop for n in stops) and time.time() < end:
+                time.sleep(.1)
+            eject.eject(v["letter"])
+            print(f"Schijf {name} ({v['letter']}) uitgeworpen")
+        except OSError as e:
+            error = str(e)
+            print(f"Schijf {name} uitwerpen: {error}")
+        self.volumes = disks.mounted()
+        self.push_disks()                               # zet ook de knop terug als het niet lukte
+        self.js("winEjected", {"name": name, "error": error})
 
     def watch_disks(self):
         while not self.done.wait(3):
@@ -538,7 +583,7 @@ class App:
             if not self.window.native.Visible or ctypes.windll.user32.IsIconic(ctypes.c_void_p(self.window.native.Handle.ToInt64())):
                 self.tray.notify(text, "Free Space")
         self.sharing = sharing.Sharing(os.path.join(DATA, "toestel"), prefs.get("mac") or socket.gethostname(), push, self.show, notify,
-                                       mode=self.receive_mode(), window=window)
+                                       mode=self.receive_mode(), window=window, custom=prefs.get("recvFolder"), pick=True)
 
     def set_receive(self, mode):
         if mode in sharing.MODES:
@@ -575,7 +620,7 @@ class App:
             self.send_items(s, m, text("disk"))
         elif cmd == "sendPick":
             kind = self.webview.FileDialog
-            got = self.window.create_file_dialog(kind.FOLDER) if m.get("folder") else self.window.create_file_dialog(kind.OPEN, allow_multiple=True)
+            got = self.dialog(kind.FOLDER) if m.get("folder") else self.dialog(kind.OPEN, allow_multiple=True)
             if got:
                 s.add(got)
         elif cmd == "sendClear":
@@ -588,12 +633,20 @@ class App:
             s.stop()
         elif cmd == "recvSet":
             self.set_receive(text("mode"))
+        elif cmd == "recvPlace":
+            s.choose(m.get("custom") is True)
+        elif cmd == "recvPick":
+            got = self.dialog(self.webview.FileDialog.FOLDER, directory=s.custom if os.path.isdir(s.custom) else "")
+            if got:
+                save_settings(recvFolder=os.path.abspath(got[0]))
+                s.choose(True, os.path.abspath(got[0]))
         elif cmd == "recvAnswer":
             s.answer(text("id"), m.get("yes") is True)
         elif cmd == "recvStop":
             s.stop_incoming()
         elif cmd == "recvFolder":
-            os.startfile(s.dest)
+            if os.path.isdir(s.last_dest):
+                os.startfile(s.last_dest)
 
     def keys(self, key):
         """Knip, kopieer, plak... uit het menu: dezelfde toets als op het toetsenbord, alleen in ons eigen venster."""
@@ -616,7 +669,7 @@ class App:
         elif cmd == "obFind":
             self.js("obFindResult", catalogs.search(cats))
         elif cmd == "obPick":
-            d = self.window.create_file_dialog(self.webview.FileDialog.FOLDER)
+            d = self.dialog(self.webview.FileDialog.FOLDER)
             if d:
                 self.js("obPickResult", {"kind": text("kind"), "name": os.path.basename(d[0].rstrip("\\/")), "folders": catalogs.project_folders(d[0])})
         elif cmd == "obTeamSaved":
@@ -631,6 +684,8 @@ class App:
             self.thumbs(text("name"))
         elif cmd.startswith("send") or cmd.startswith("recv"):
             self.share_command(cmd, m, text)
+        elif cmd == "eject":
+            self.eject(text("name"))
         elif cmd == "diskStop":
             self.scan_stop.set()
         elif cmd == "key":

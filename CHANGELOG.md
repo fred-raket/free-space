@@ -16,8 +16,13 @@
   - Een schijf in APFS of Mac OS Uitgebreid kan Windows niet lezen.
   - **Waarom:** de Mac en Windows geven een schijf elk een andere ID (gevraagd door Fred).
 
+- **Uitwerpen op Windows.** De knop bij een aangesloten schijf, zoals op de Mac. Lopende miniaturen op die schijf stoppen eerst. Staat er nog iets open op de schijf, dan weigert Windows en blijft ze aangesloten.
+  - **Waarom:** gevraagd door Fred, op Windows moest dat via het icoon bij de klok.
+
 - **Stuur naar… op Windows en in de Mac-app.** Bestanden en mappen rechtstreeks naar een ander toestel op hetzelfde netwerk sturen: een andere Free Space, of een Mac, pc of telefoon met de gratis app LocalSend. Versleuteld, niet via internet. Tussen twee Free Spaces wordt elk bestand bij de ontvanger teruggelezen en vergeleken.
   - Ook met de rechtermuisknop op een bestand, map of selectie in de catalogus, en in de zoekresultaten. De schijf moet aangesloten zijn.
+  - Op Windows kies je bij elke ontvangst waar het komt: Downloads (staat altijd klaar) of een eigen map. De laatst gekozen map blijft onthouden als tweede keuze.
+  - Het menu van de rechtermuisknop op Windows komt meteen en toont de naam. Bij een trage catalogus kon het nog bij het vorige bestand horen.
   - Op het andere toestel volstaat het dat Free Space open staat. Sluit je het venster, dan ben je niet meer zichtbaar. Je kan ook kiezen voor altijd of nooit.
   - Free Space vraagt bij elk verzoek of je het aanneemt. De bestanden komen in Downloads, er wordt nooit iets overschreven.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.

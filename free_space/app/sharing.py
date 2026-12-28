@@ -69,9 +69,11 @@ def _quarantine(paths):
 
 class Sharing:
     """push(stand) gaat naar de pagina, front() haalt het venster naar voren, notify(tekst) is een melding van het systeem."""
-    def __init__(self, folder, alias, push, front, notify, mode="open", window=False, dest=None, multicast_port=send.PORT):
+    def __init__(self, folder, alias, push, front, notify, mode="open", window=False, dest=None, multicast_port=send.PORT, custom=None, pick=False):
         self.folder, self.alias, self._push, self.front, self.notify = folder, alias, push, front, notify
         self.mode, self.shown, self.dest, self.multicast_port = mode if mode in MODES else "open", window, dest or downloads(), multicast_port
+        # waar het komt: elke keer eerst Downloads, of de eigen map (de laatst gekozen). pick = het programma kan een map laten kiezen
+        self.custom, self.pick, self.use_custom, self.last_dest = custom or "", pick, False, self.dest
         self.node, self.opened, self.counting = None, False, False
         self.paths, self.items = [], []                 # gekozen om te sturen
         self.job = self.incoming = self.asking = self.result = None
@@ -93,12 +95,26 @@ class Sharing:
             want = self.receive or self.opened or bool(self.job) or bool(self.incoming)      # wat loopt, werken we af
             if want and not self.node:
                 shutil.rmtree(os.path.join(self.dest, send.TMP), ignore_errors=True)       # halve bestanden van een vorige keer (stroom weg)
+                self._sweep(self.custom)
                 self.node = send.Node(self.folder, self.alias, ask=self._ask, port=self.multicast_port, multicast_port=self.multicast_port, on_done=self._received).start()
                 print(f"Sturen: op het netwerk als {self.alias}, poort {self.node.port}")
             elif not want and self.node:
                 node, self.node = self.node, None
                 threading.Thread(target=self._down, args=(node,), daemon=True).start()
         self.wake.set()
+
+    @staticmethod
+    def _sweep(folder):
+        """Idem in de eigen map. Die kan gedeeld zijn met een andere computer, dus alleen wat ouder is dan een dag."""
+        tmp = os.path.join(folder, send.TMP)
+        try:
+            for n in os.listdir(tmp) if folder else ():
+                if time.time() - os.path.getmtime(os.path.join(tmp, n)) > 86400:
+                    shutil.rmtree(os.path.join(tmp, n), ignore_errors=True)
+            if folder:
+                os.rmdir(tmp)
+        except OSError:
+            pass
 
     @staticmethod
     def _down(node):
@@ -161,7 +177,7 @@ class Sharing:
                 "address": ", ".join(node.addresses()) if node and self.opened else "",
                 "peers": [{k: p[k] for k in ("id", "alias", "model", "ip", "freeSpace")} for p in node.peers(20)] if node and self.opened else [],
                 "job": {k: v for k, v in job.items() if k != "stop"} if job else None,
-                "incoming": self.incoming, "result": self.result,
+                "incoming": self.incoming, "result": self.result, "pick": self.pick, "custom": self.custom, "useCustom": self.use_custom,
                 "ask": {k: v for k, v in self.asking.items() if k not in ("event", "yes")} if self.asking else None}
 
     def push(self):
@@ -267,7 +283,7 @@ class Sharing:
             result = {"who": peer["alias"], "error": str(e) or type(e).__name__}
         if self.job is not job:                         # gestopt terwijl het andere toestel nog moest kiezen
             return
-        print(f"Sturen naar {peer['alias']}: " + (result.get("error") or f"{result['sent']} aangekomen, {result['failedCount']} mislukt"))
+        print(f"Sturen naar {peer['alias']} ({', '.join(os.path.basename(p) for p in paths[:3])}{'…' if len(paths) > 3 else ''}): " + (result.get("error") or f"{result['sent']} aangekomen, {result['failedCount']} mislukt"))
         self.job, self.result = None, result
         if not result.get("error") and not result["failedCount"]:
             self.paths, self.items = [], []
@@ -289,26 +305,58 @@ class Sharing:
         if not self.receive or time.time() - self.refused.get(r["ip"], 0) < 30:
             return None
         a = self.asking = {"id": uuid.uuid4().hex, "who": r["alias"], "model": r["model"], "ip": r["ip"], "count": len(r["files"]), "total": r["total"],
-                           "names": [f["name"] for f in r["files"][:5]], "event": threading.Event(), "yes": False}
-        self.result = None
+                           "names": [f["name"] for f in r["files"][:5]], "note": "", "event": threading.Event(), "yes": False}
+        self.result, self.use_custom = None, False
         self.push()
         self.front()
         a["event"].wait(ANSWER)
         yes = a["yes"] and self.receive
         self.asking = None
         print(f"Ontvangen: {r['alias']} ({r['ip']}), {len(r['files'])} bestanden, {'aangenomen' if yes else 'geweigerd'}")
+        dest = self.last_dest = self.place()
         if yes:
-            os.makedirs(self.dest, exist_ok=True)
             self.incoming = {"who": r["alias"], "done": 0, "total": r["total"], "count": 0, "of": len(r["files"]), "at": time.time()}
             self.wake.set()
         else:
             self.refused[r["ip"]] = time.time()
         self.push()
-        return self.dest if yes else None
+        return dest if yes else None
+
+    def place(self):
+        return self.custom if self.use_custom and self.custom else self.dest
+
+    def choose(self, custom, path=None):
+        """Downloads of de eigen map. path = een nieuwe eigen map, door het programma laten kiezen (nooit door de pagina)."""
+        if path:
+            self.custom = path
+        self.use_custom = bool(custom and self.custom)
+        if self.asking:
+            self.asking["note"] = ""
+        self.push()
+
+    def _problem(self, total):
+        """Waarom het hier niet kan, of een lege tekst. Beter nu zeggen dan weigeren als de ander al begint."""
+        d = self.place()
+        try:
+            if d == self.dest:
+                os.makedirs(d, exist_ok=True)
+            elif not os.path.isdir(d):                  # niet zelf maken: de schijf kan losgekoppeld zijn
+                return "Deze map is er nu niet. Is de schijf aangesloten?"
+            if shutil.disk_usage(d).free < total + (200 << 20):
+                return "Hier is niet genoeg plaats vrij. Kies een andere map."
+            probe = os.path.join(d, ".freespace-" + uuid.uuid4().hex)
+            os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            os.unlink(probe)
+        except OSError:
+            return "In deze map mag Free Space niet schrijven. Kies een andere map."
+        return ""
 
     def answer(self, ask_id, yes):
         a = self.asking
         if a and a["id"] == ask_id:
+            a["note"] = self._problem(a["total"]) if yes else ""
+            if a["note"]:
+                return self.push()
             a["yes"] = yes
             a["event"].set()
 
@@ -323,7 +371,7 @@ class Sharing:
         who = i.get("who", "")
         print(f"Ontvangen van {who}: {len(r['placed'])} op hun plek, {len(r['missing'])} niet aangekomen")
         self._need()
-        self.result = {"who": who, "received": len(r["placed"]), "missing": len(r["missing"]), "names": [os.path.basename(p) for p in r["placed"][:3]]}
+        self.result = {"who": who, "received": len(r["placed"]), "missing": len(r["missing"]), "names": [os.path.basename(p) for p in r["placed"][:3]], "dest": self.last_dest}
         self.push()
         self.notify(f"{len(r['placed'])} {'bestand' if len(r['placed']) == 1 else 'bestanden'} ontvangen van {who}" + (f", {len(r['missing'])} niet aangekomen" if r["missing"] else ""))
 
@@ -343,7 +391,8 @@ def main():
         except (OSError, ValueError):
             os._exit(0)
     s = Sharing(first["folder"], first["name"], lambda state: say(state=state), lambda: say(front=True), lambda text: say(notify=text),
-                mode=first.get("mode"), window=first.get("window") is True, dest=first.get("dest"), multicast_port=first.get("port") or send.PORT)
+                mode=first.get("mode"), window=first.get("window") is True, dest=first.get("dest"), multicast_port=first.get("port") or send.PORT,
+                custom=first.get("custom"), pick=first.get("pick") is True)
 
     def do(m):
         cmd = m.get("cmd")
@@ -374,6 +423,8 @@ def main():
                 s.window(m.get("open") is True)
             elif cmd == "recvAnswer":
                 s.answer(m.get("id"), m.get("yes") is True)
+            elif cmd == "recvPlace":                    # path komt van het programma, na kiezen
+                s.choose(m.get("custom") is True, m.get("path"))
             elif cmd == "recvStop":
                 s.stop_incoming()
         except Exception as e:                          # één opdracht die misgaat, mag de rest niet stilleggen

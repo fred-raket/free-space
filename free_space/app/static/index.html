@@ -842,7 +842,8 @@ window.jobState = () => {
   if(text) p.querySelector('span').textContent = text;
 };
 function ejectBtn(d){
-  return inMacApp() && d.kind !== 'intern' && diskOn(d) ? `<button class="ej" data-ej="${esc(mountName(d))}" title="${esc(d.name)} uitwerpen">${EJECT}</button>` : '';
+  const can = IS_WINAPP ? (window.__scVolumes || []).some(v => v.uuid === d.uuid && v.eject) : inMacApp();
+  return can && d.kind !== 'intern' && diskOn(d) ? `<button class="ej" data-ej="${esc(mountName(d))}" title="${esc(d.name)} uitwerpen">${EJECT}</button>` : '';
 }
 // in de browser: de Mac-app meldt welke schijf aan welke Mac hangt
 // aan welke andere Mac hangt deze schijf? (in de app: niet deze Mac zelf, en ook als de catalogus een kopie op de Mac is)
@@ -888,7 +889,7 @@ function diskCard(d){
   }
   const used = Math.min(100, fullPct(d)), free = freeOf(d), extra = hiddenOf(d);
   return `<div class="disk ${S.disk && S.disk.id===d.id ? 'sel':''}" data-id="${d.id}" data-other="${presentMac(d) ? 1 : 0}">
-    <div class="top"><span class="dot ${d.online || presentMac(d) ? 'on' : ''}"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}<span class="cap" style="color:var(--dim);font-size:11.5px">${d.capacity ? fmtBytes(d.capacity) : ''}</span>${thumbBtn(d)}${ejectBtn(d)}</div>
+    <div class="top"><span class="dot ${d.online || diskOn(d) || presentMac(d) ? 'on' : ''}"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}<span class="cap" style="color:var(--dim);font-size:11.5px">${d.capacity ? fmtBytes(d.capacity) : ''}</span>${thumbBtn(d)}${ejectBtn(d)}</div>
     ${presentMac(d) ? `<div class="status" style="color:var(--ok);margin:-2px 0 4px">aan ${esc(presentMac(d))}</div>` : ''}
     <div class="bar">${d.capacity ? `<i style="width:${used}%;${used>90?'background:var(--warn)':''}"></i>` : ''}</div>
     <div class="meta"><span>${fmtBytes(d.total_size)} gebruikt</span><span>${free != null ? freeText(d) : 'grootte onbekend'}</span></div>
@@ -4767,6 +4768,7 @@ if(IS_WINAPP){
 const THIS_PC = IS_WINAPP ? 'deze pc' : 'deze Mac';
 let sendShut = true, sendDrawn = '', sendSeen = null;
 const sendCount = n => `${num(n)} ${n === 1 ? 'bestand' : 'bestanden'}`;
+const folderName = p => p.split(/[\\/]/).filter(Boolean).pop() || p;       // D:\Project > Project, D:\ > D:
 function sendOpen(){ sendShut = false; appPost({cmd: 'sendOpen'}); }
 function sendClose(){ sendShut = true; $('#sendBg').classList.remove('show'); sendDrawn = ''; appPost({cmd: 'sendClose'}); }
 function sendBar(done, total){ return `<div class="bigprog"><i style="width:${total ? Math.floor(done / total * 100) : 0}%"></i></div>`; }
@@ -4785,9 +4787,12 @@ function winSend(s){
     h = `<h2>Bestanden aannemen?</h2>
       <p><b style="color:var(--text)">${esc(a.who)}</b> (${a.model ? esc(a.model) + ', ' : ''}${esc(a.ip)}) wil ${sendCount(a.count)} sturen, ${fmtBytes(a.total)}.</p>
       <div class="list" style="max-height:170px">${a.names.map(n => `<div>${esc(n)}</div>`).join('')}${a.count > a.names.length ? `<div style="color:var(--dim)">en nog ${num(a.count - a.names.length)}</div>` : ''}</div>
-      <p style="color:var(--dim);font-size:12px;overflow-wrap:anywhere">Ken je dit toestel niet, weiger dan. De bestanden komen in ${esc(s.dest)}, er wordt niets overschreven.</p>
+      ${s.pick ? `<label>Bewaren in</label>
+      <div class="ob-chips"><button id="sdDown" class="${s.useCustom ? '' : 'on'}">Downloads</button>${s.custom ? `<button id="sdCustom" class="${s.useCustom ? 'on' : ''}" title="${esc(s.custom)}">${esc(folderName(s.custom))}</button>` : ''}<button id="sdPick">Andere map…</button></div>` : ''}
+      ${a.note ? `<div class="warnbox" style="margin-top:10px">${esc(a.note)}</div>` : ''}
+      <p style="color:var(--dim);font-size:12px;overflow-wrap:anywhere;margin-top:8px">De bestanden komen in ${esc(s.useCustom ? s.custom : s.dest)}, er wordt niets overschreven. Ken je dit toestel niet, weiger dan.</p>
       <div class="actions"><button class="btn" id="sdNo">Weigeren</button><button class="btn primary" id="sdYes">Aannemen</button></div>`;
-    on = {sdNo: () => appPost({cmd: 'recvAnswer', id: a.id, yes: false}), sdYes: () => appPost({cmd: 'recvAnswer', id: a.id, yes: true})};
+    on = {sdDown: () => appPost({cmd: 'recvPlace', custom: false}), sdCustom: () => appPost({cmd: 'recvPlace', custom: true}), sdPick: () => appPost({cmd: 'recvPick'}), sdNo: () => appPost({cmd: 'recvAnswer', id: a.id, yes: false}), sdYes: () => appPost({cmd: 'recvAnswer', id: a.id, yes: true})};
   } else if(s.job || s.incoming){
     const j = s.job || s.incoming, out = !!s.job;
     h = `<h2>${out ? 'Sturen naar' : 'Ontvangen van'} ${esc(j.who)}</h2>
@@ -4797,7 +4802,7 @@ function winSend(s){
     on = {sdStop: () => appPost({cmd: out ? 'sendStop' : 'recvStop'}), sdHide: sendClose};
   } else if(r && r.received != null){
     h = `<h2>${r.missing ? 'Niet alles is aangekomen' : 'Ontvangen'}</h2><div class="${r.missing ? 'warnbox' : 'okbox'}">${sendCount(r.received)} van ${esc(r.who)}, gecontroleerd${r.missing ? `<br>${num(r.missing)} niet aangekomen` : ''}</div>
-      <p>${r.names.map(esc).join(', ')}${r.received > r.names.length ? '…' : ''}</p>
+      <p style="overflow-wrap:anywhere">${r.names.map(esc).join(', ')}${r.received > r.names.length ? '…' : ''}${r.dest ? `<br><span style="color:var(--dim);font-size:12px">In ${esc(r.dest)}</span>` : ''}</p>
       <div class="actions"><button class="btn" id="sdHide">Sluiten</button><button class="btn primary" id="sdFolder">Map tonen</button></div>`;
     on = {sdHide: sendClose, sdFolder: () => { appPost({cmd: 'recvFolder'}); sendClose(); }};
   } else if(!s.open){
@@ -4842,7 +4847,8 @@ if(IS_WINAPP) sendReady();
 // Rechtermuisknop op een bestand, map of selectie, ook in de zoekresultaten
 if(IS_WINAPP){
   const box = $('#ctx'), shut = () => { box.style.display = 'none'; };
-  document.addEventListener('contextmenu', async ev => {
+  // Het menu komt meteen en toont de naam. Nooit eerst op de catalogus wachten: dan kan het nog bij het vorige bestand horen.
+  document.addEventListener('contextmenu', ev => {
     const row = ev.target.closest && ev.target.closest('#cols .row, #results tr.r');
     shut();
     if(!row) return;
@@ -4854,7 +4860,7 @@ if(IS_WINAPP){
       d = S.disk;
       items = col.items.filter(e => S.msel && S.msel.col === i && S.msel.ids.has(id) ? S.msel.ids.has(e.id) : e.id === id);
       if(items.some(e => e.pending)) return;
-      if(items.length === 1) await clickItem(i, id);
+      if(items.length === 1) clickItem(i, id);
     } else {
       items = (S.found || []).filter(e => e.id === id).slice(0, 1);
       d = items.length && S.disks.find(x => x.name === items[0].disk_name);
@@ -4863,15 +4869,15 @@ if(IS_WINAPP){
     items = items.filter(e => e.path !== '/');
     if(!items.length || !d) return;
     const on = diskOn(d);
-    box.innerHTML = `<button ${on ? '' : 'disabled'}><span>Stuur ${items.length > 1 ? num(items.length) + ' items ' : ''}naar…</span></button>${on ? '' : `<button disabled><span>Sluit eerst ${esc(d.name)} aan</span></button>`}`;
-    box.firstChild.onclick = () => { shut(); sendShut = false; appPost({cmd: 'sendItems', disk: d.uuid, paths: items.map(e => e.path)}); };
+    box.innerHTML = `${items.length === 1 ? `<button disabled><span>${esc(items[0].name || items[0].path)}</span></button>` : ''}<button data-go ${on ? '' : 'disabled'}><span>Stuur ${items.length > 1 ? num(items.length) + ' items ' : ''}naar…</span></button>${on ? '' : `<button disabled><span>Sluit eerst ${esc(d.name)} aan</span></button>`}`;
+    box.querySelector('[data-go]').onclick = () => { shut(); sendShut = false; appPost({cmd: 'sendItems', disk: d.uuid, paths: items.map(e => e.path)}); };
     box.style.display = 'block';
     box.style.left = Math.min(ev.clientX, innerWidth - box.offsetWidth - 6) + 'px';
     box.style.top = Math.min(ev.clientY, innerHeight - box.offsetHeight - 6) + 'px';
   });
   document.addEventListener('mousedown', e => { if(!box.contains(e.target)) shut(); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape') shut(); });
-  document.addEventListener('scroll', shut, true);
+  document.addEventListener('wheel', shut, {capture: true, passive: true});      // niet 'scroll': dat komt ook van het verversen
   window.addEventListener('blur', shut);
 }
 
@@ -4881,6 +4887,11 @@ function winMounted(list){
   window.__scMountedIds = Object.fromEntries(list.map(d => [d.uuid, d.name]));
   window.__scVolumes = list;
   loadDisks();
+}
+function winEjected(r){
+  if(r.error) return alertModal(`${r.name} is niet uitgeworpen. ${r.error}`);
+  window.__scJob = {...(window.__scJob || {}), sid: Date.now(), said: `${r.name} is uitgeworpen, je kan ze uittrekken.`};
+  jobState();
 }
 function winThumbs(s){ window.__scThumbs = s; window.thumbState(); }
 function winDiskDialog(st){
