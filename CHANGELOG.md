@@ -1,5 +1,10 @@
 # Wat er veranderd is
 
+## 1.4.1
+
+- **Klik op een project opent eerst wat je nu bij de hand hebt.** Eerst je eigen computer, dan een aangesloten schijf, dan een SSD en pas daarna een HDD. De andere plaatsen staan rechts, met Openen.
+  - **Waarom:** gevraagd door Fred. Het project opende op een schijf die niet aangesloten was, terwijl het ook op de Mac stond.
+
 ## 1.4.0
 
 - **Free Space is op Windows nu een echt programma.** Een eigen venster en een icoon bij de klok, zonder zwart venster en zonder browser. Sluiten is verbergen, helemaal stoppen doe je met een rechtse klik op het icoon.

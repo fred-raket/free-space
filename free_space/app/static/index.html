@@ -2303,7 +2303,8 @@ async function forgetProject(name, n){
   };
 }
 
-// Klik op een project = de map openen, op de schijf waar het het volledigst staat (even volledig: liever een aangesloten schijf).
+// Klik op een project = de map openen. Volgorde (Fred): deze computer, een aangesloten schijf, een SSD, een HDD, de rest.
+// Binnen dezelfde soort de volledigste kopie.
 // Staat het nergens meer, dan alleen de gegevens tonen.
 let projTurn = 0;
 async function projectOpen(nameLc){
@@ -2312,9 +2313,8 @@ async function projectOpen(nameLc){
   if(turn !== projTurn || S.view !== 'projects') return;
   const here = p.presence.filter(x => x.present && x.entry_id && S.disks.some(d => d.id === x.disk_id));
   if(!here.length) return projectInspector(nameLc);
-  const most = Math.max(...here.map(x => x.size || 0));
-  const on = x => { const d = S.disks.find(y => y.id === x.disk_id); return isOwn(d) || diskOn(d) ? 1 : 0; };
-  const best = here.filter(x => (x.size || 0) >= most * .99).sort((a, b) => on(b) - on(a) || (b.size || 0) - (a.size || 0))[0];
+  const rank = x => { const d = S.disks.find(y => y.id === x.disk_id); return isOwn(d) ? 0 : diskOn(d) ? 1 : d.kind === 'ssd' ? 2 : d.kind === 'hdd' ? 3 : 4; };
+  const best = here.sort((a, b) => rank(a) - rank(b) || (b.size || 0) - (a.size || 0))[0];
   reveal(best.entry_id);
 }
 

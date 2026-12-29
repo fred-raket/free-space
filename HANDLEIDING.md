@@ -151,7 +151,7 @@ Werken jullie met projectnummers (bv. `26123_projectnaam` of `P0042 projectnaam`
 - vul je bij **Nieuw project** het projectnummer zelf in, met de naam in een apart veld;
 - herkent de catalogus alle mappen die zo beginnen als project. Als datum telt dan de datum van de map. Mappen met een datum vooraan blijven ook projecten.
 
-- **Tabblad Projecten:** alle projecten, gesorteerd op projectdatum (nieuwste bovenaan), laatst gewijzigd, grootte of naam. Klik op een project en je zit in de map ervan, op de schijf waar het het volledigst staat.
+- **Tabblad Projecten:** alle projecten, gesorteerd op projectdatum (nieuwste bovenaan), laatst gewijzigd, grootte of naam. Klik op een project en je zit in de map ervan, eerst op je eigen computer, anders op een aangesloten schijf, dan een SSD en dan een HDD.
 - **Rechts bij een project:**
   - **Project staat op:** alle schijven met dit project. Met **Openen** ga je naar de map op die schijf.
   - **Tijdlijn:** wanneer het project op welke schijf verscheen, verhuisde of verdween.

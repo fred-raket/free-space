@@ -53,13 +53,13 @@ Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
 ## Versies en release
 
 Bij een nieuwe versie samen ophogen:
-- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 28);
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 29);
 - `free_space/config.yaml`: `version`;
 - `free_space/app/server.py`: `VERSION`;
 - `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
 
-Laatste release: v1.4.0.
-Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
+Laatste release: v1.4.1.
+Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Eerst publiceren met `--latest=false` en pas `gh release edit vX.Y.Z --latest` als de downloads erbij staan: anders werkt "Get for Mac" op de site intussen niet (bij 1.4.0 duurde dat bijna een half uur). Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
 BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 ```
@@ -90,6 +90,7 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 
 ## Meenemen bij de volgende bouw
 
+- Bij de volgende release (Fred, 29 december 2026): gratis proberen of het netwerk na een update toegelaten blijft, door elke versie te tekenen met hetzelfde eigen certificaat in plaats van ad hoc. Eerst met een proefapp: twee versies na elkaar installeren en kijken of macOS opnieuw blokkeert. Weet nog niet of het werkt. Aanwijzing: op 29 december 2026 bleef het netwerk na een installatie wel toegelaten toen alleen de pagina veranderd was en het programma zelf niet. Let op: `release.yml` moet dan met hetzelfde certificaat tekenen (als geheim op GitHub, nooit in de repository). Lukt het niet, dan blijft alleen het Apple-ontwikkelaarsaccount (99 dollar per jaar).
 - GEBOUWD 24 december 2026 (1.2.1, niet getest door Fred in de app): vastlopen bij "twee mappen vergelijken" hersteld (`LiveThumb.swift`: `OperationQueue` met 4 tegelijk; een semafoor in een gewone queue hield 64 threads vast, dan antwoordt ook `NSOpenPanel` niet meer. Nooit in een concurrent of globale queue op een semafoor wachten per item). Nagebootst met 300 beeldjes.
 - GEBOUWD 24 december 2026 (1.2.1, idem): klaar-scherm (`finish(stay:)`, `countDown`), `CopyEta.swift` (tijd per bestand en per byte, volgorde van Wrangle = op pad), `Staging.placeFolder` (pakket in één keer op zijn plek), `Offload.relPath` zonder `standardizedFileURL` (traag op ExFAT). Getest met ExFAT-schijfkopieën: backup, zelfde naam, stoppen, verplaatsen, crash tijdens kopiëren en tijdens het plaatsen, hele kaart.
 - Snel inlezen met `getattrlistbulk` gemeten (24 december 2026): Mac zelf 4 tot 6 keer sneller, T9 (ExFAT) geen winst. Niet ingebouwd.
@@ -140,7 +141,7 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 - GEBOUWD 29 december 2026 (niet getest door Fred): "Stuur met Free Space…" in Finder (`NSServices` in `Info.plist`, `sendFromFinder` in `AppDelegate.swift`, `Share.send(files:)`). Een echte deelknop vraagt een uitbreiding en wellicht een Apple-handtekening: niet gebouwd. Windows (Delen en Kopiëren naar): zie `windows/WINDOWS.md`.
 - GEBOUWD 29 december 2026 (niet getest door Fred): sturen en ontvangen verkleinen vanzelf naar `#sendpill` zodra het loopt (`sendMoving` in `winSend`); klaar = kort in die melding, een vraag of een fout haalt het venster terug (`sendFine`).
 - GEBOUWD 29 december 2026 (niet getest door Fred): voorstel om iets in een project te zetten bij ontvangst (`project_of`, `folder_in`, `_suggest` in `sharing.py`; `Share.findProjects`; veld `freeSpaceProject` in `prepare-upload`, alleen naar een andere Free Space). Fred: alleen als het echt duidelijk is, anders niets vragen. Dus precies één project met die naam en één map die past, nooit een extra vraag, Downloads blijft vooraf gekozen. De tekst van de verzender wordt nooit een pad: `folder_in` kiest uit mappen die er staan.
-- GEBOUWD 29 december 2026 (niet getest door Fred): klik op een project opent de map (`projectOpen` in de pagina: volledigste kopie eerst, bij gelijke grootte een aangesloten schijf). Bewaren en tags daarom ook in het paneel van Mappen.
+- GEBOUWD 29 december 2026 (niet getest door Fred): klik op een project opent de map (`projectOpen` in de pagina; volgorde beslist door Fred: eigen computer, aangesloten schijf, SSD, HDD, ook als de kopie daar kleiner is). Bewaren en tags daarom ook in het paneel van Mappen.
 - GEBOUWD 29 december 2026: schijven opzoeken altijd via `Volumes.swift` (`getfsstat`, zonder de schijf aan te raken). Nooit `mountedVolumeURLs` of `fileExists` op een netwerkmap: antwoordt de server niet, dan hangt de hoofdthread (wit venster, 40 s door de share `addons`).
 - Daarna: test met Freds Windows-laptop. Nog niet: verdergaan met een half bestand, lege mappen.
 
