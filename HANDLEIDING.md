@@ -131,9 +131,10 @@ Links onder Intern staat deze pc met je eigen mappen. Klik erop om te bladeren. 
 
 **Stuur naar…** (Mac-app en Windows)
 - Met de knop bovenaan, of met de rechtermuisknop op een bestand, map of selectie van een aangesloten schijf. Zo stuur je rechtstreeks naar een ander toestel op hetzelfde netwerk: een Mac, pc of telefoon.
-- Je hoeft niet te wachten. Zodra het andere toestel de bestanden aanneemt, klapt het venster weg en staat de voortgang onderaan. Klik daarop om het venster terug te halen. Gaat er iets mis, dan komt het vanzelf terug.
 - Op Windows ook vanuit Verkenner: rechtermuisknop, **Kopiëren naar**, **Free Space**. Uitzetten kan in het menu Free Space. Heel veel bestanden? Kies dan de map.
 - Op het andere toestel moet Free Space of de gratis app LocalSend open staan.
+- Zodra het andere toestel aanneemt, verkleint het venster naar een melding onderaan met de voortgang. Je kan gewoon verder werken, ook met het venster van Free Space dicht. Alleen helemaal stoppen of de computer uitzetten breekt het sturen af. Klik op de melding om het venster terug te halen. Gaat er iets mis, dan komt het vanzelf terug.
+- Komt het uit een project dat jij ook hebt, op een schijf die nu aangesloten is, dan kan je bij het aannemen meteen de juiste map in dat project kiezen, bv. muziek of Assets. Is het niet duidelijk, dan stelt Free Space niets voor.
 - Vanuit Finder: selecteer bestanden of mappen, klik met de rechtermuisknop en kies "Stuur met Free Space…" (soms onder Voorzieningen).
 - Zolang Free Space draait, ook met het venster dicht, zien toestellen op hetzelfde netwerk de naam van je computer. In het venster kan je ook kiezen voor alleen met een open venster of nooit; dat laatste is het best op een openbare wifi. Free Space vraagt altijd eerst of je iets aanneemt. Op de Mac komt die vraag als een melding met Aannemen en Weigeren als je met iets anders bezig bent. Slaapt de computer of is Free Space helemaal gestopt, dan kan niemand je iets sturen. Bij die vraag kies je ook waar het komt: Downloads of zelf een map kiezen. Het keuzevenster opent in de map van de vorige keer.
 

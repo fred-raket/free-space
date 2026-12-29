@@ -46,6 +46,8 @@
   - Op het andere toestel volstaat het dat Free Space draait, ook zonder venster. Je kan ook kiezen voor alleen met een open venster, of nooit. Luisteren kost geen merkbare batterij: het slaapt tot er iets binnenkomt.
   - Op de Mac krijg je een melding met Aannemen en Weigeren, het venster springt niet meer op.
   - Sturen vanuit Finder: rechtermuisknop op bestanden of mappen, "Stuur met Free Space…" (soms onder Voorzieningen).
+  - Je hoeft niet te wachten: zodra het andere toestel aanneemt, verkleint het venster naar een melding onderaan met de voortgang. Alleen als er iets misgaat, komt het terug.
+  - Stuurt iemand iets uit een project dat jij ook hebt op een aangesloten schijf, dan staat bij de vraag een extra knop met de juiste map (muziek bij de muziek, een logo bij Assets). Downloads blijft vooraf gekozen, en bij twijfel zie je niets extra.
   - Eigen meldingen op de Mac, rechtsboven. Vroeger zag je er geen: macOS toont meldingen alleen voor apps met een handtekening van Apple.
   - Nieuwe stap in het welkomstscherm: toegang tot je netwerk, met uitleg voor macOS het vraagt.
   - Blokkeert macOS het netwerk (kan na een update), dan zegt Free Space dat, met een knop naar de juiste instelling. Even, en hoogstens één keer per week; in "Stuur naar…" staat het zolang het nodig is.
@@ -53,7 +55,6 @@
   - Free Space vraagt bij elk verzoek of je het aanneemt. Er wordt nooit iets overschreven.
   - Tijdens het sturen of ontvangen kan je het venster minimaliseren: een rondje toont de voortgang bij de schijf en onderaan, zoals bij gewoon kopiëren. Je krijgt een melding als het klaar is.
   - Op Windows komt een verzoek nu als melding rechtsonder, met Aannemen en Weigeren. Er springt geen venster meer op en wat je aan het typen bent, loopt gewoon door. Zo ben je ook bereikbaar als het venster dicht is.
-  - Het venster van Stuur naar klapt vanzelf weg zodra het andere toestel de bestanden aanneemt. De voortgang en "aangekomen, gecontroleerd" staan dan onderaan. Zo zie je dat je niet hoeft te wachten. Het venster komt alleen terug als er iets misging.
   - In Verkenner: rechtermuisknop, Kopiëren naar, Free Space. De bestanden staan dan klaar in Stuur naar. Uitzetten kan in het menu Free Space.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.
   - Op de Mac met de knop bovenaan, of in het menu van de rechtermuisknop.

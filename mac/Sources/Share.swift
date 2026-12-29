@@ -53,7 +53,7 @@ final class Share: NSObject {
         switch cmd {
         case "sendPick": pick(folder: m["folder"] as? Bool == true)
         case "recvPick": pickPlace()
-        case "recvPlace": tell(["cmd": cmd, "custom": m["custom"] as? Bool == true])      // nooit een pad van de pagina
+        case "recvPlace": tell(["cmd": cmd, "custom": m["custom"] as? Bool == true, "project": m["project"] as? Bool == true])      // nooit een pad van de pagina
         case "recvFolder": if let d = dest { NSWorkspace.shared.open(URL(fileURLWithPath: d, isDirectory: true)) }
         case "recvSet":
             guard let mode = m["mode"] as? String, ["open", "always", "never"].contains(mode) else { return }
@@ -169,7 +169,7 @@ final class Share: NSObject {
         // eigen sleutel van dit toestel: blijft op deze Mac
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Schijfcatalogus/toestel")
         let first: [String: Any] = ["folder": folder.path, "name": Prefs.macShownName, "mode": Prefs.receive, "window": open,
-                                    "pick": true, "custom": Prefs.receiveFolder ?? ""]
+                                    "pick": true, "projects": true, "custom": Prefs.receiveFolder ?? ""]
         if let d = try? JSONSerialization.data(withJSONObject: first) { try? input?.write(contentsOf: d + Data([10])) }
         return true
     }
@@ -195,11 +195,31 @@ final class Share: NSObject {
             keepAwake(s["job"] is [String: Any] || s["incoming"] is [String: Any])
             askChanged(s["ask"] as? [String: Any])
             show(s)
+        } else if let q = m["projects"] as? [String: Any], let id = q["id"] as? String {
+            findProjects(id, q["names"] as? [String] ?? [])
         } else if m["front"] != nil {
             askForAttention()
         } else if let t = m["notify"] as? String {
             // kijk je naar Free Space, dan zie je het daar al
             if !NSApp.isActive || window?.window?.isVisible != true { Jobs.shared.notifyPublic("Free Space", t) }
+        }
+    }
+
+    /// Welke projecten met zo'n naam staan er op een schijf die nu aan deze Mac hangt? Uit de catalogus, en nagekeken op de schijf.
+    private func findProjects(_ id: String, _ names: [String]) {
+        let base = window?.activeURL
+        DispatchQueue.global(qos: .userInitiated).async {
+            let key = { (s: String) in s.precomposedStringWithCanonicalMapping.lowercased() }
+            let want = Set(names.map(key))
+            var out: [[String: Any]] = []
+            if let b = base, let all = try? API.get(b, "api/project_places", timeout: 3)["list"] as? [[String: Any]] {
+                for p in all {
+                    guard let n = p["name"] as? String, want.contains(key(n)), let path = p["path"] as? String, let disk = p["disk"] as? String,
+                          let root = Offload.mount(disk), let full = Self.inside(root, path) else { continue }
+                    out.append(["name": n, "path": full, "disk": disk])
+                }
+            }
+            DispatchQueue.main.async { if self.process != nil { self.tell(["cmd": "projects", "id": id, "places": out]) } }
         }
     }
 
@@ -210,9 +230,10 @@ final class Share: NSObject {
         guard let a = ask, let id = a["id"] as? String else { return }
         if NSApp.isActive, let w = window?.window, w.isVisible, !w.isMiniaturized { return }
         let n = a["count"] as? Int ?? 0, names = a["names"] as? [String] ?? []
+        let fits = (a["project"] as? [String: Any])?["name"] as? String
         shownAsk = id
         Notice.shared.ask("\(a["who"] as? String ?? "Een toestel") wil je \(n == 1 ? "een bestand" : "\(Jobs.num(n)) bestanden") sturen",
-                          names.prefix(2).joined(separator: ", ") + (n > 2 ? "…" : "") + " (\(Jobs.bytes((a["total"] as? NSNumber)?.int64Value ?? 0))). Komt in Downloads.") { yes in
+                          names.prefix(2).joined(separator: ", ") + (n > 2 ? "…" : "") + " (\(Jobs.bytes((a["total"] as? NSNumber)?.int64Value ?? 0))). " + (fits == nil ? "Komt in Downloads." : "Hoort bij \(fits!): klik hier om de map te kiezen, of neem aan in Downloads.")) { yes in
             self.shownAsk = nil
             guard let yes = yes else { (NSApp.delegate as? AppDelegate)?.showWindow(); return }     // op de melding zelf geklikt
             guard self.process != nil else { return }

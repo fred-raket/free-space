@@ -178,11 +178,20 @@ label.bkon input{accent-color:var(--accent);margin:0}
 #jobpill.on{opacity:1;transform:translate(-50%,0)}
 #jobpill i{flex:none;width:13px;height:13px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:draai .8s linear infinite}
 #jobpill.klaar i{animation:none;border-color:var(--accent);background:var(--accent)}
+#sendpill{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);z-index:20;display:none;align-items:center;gap:12px;width:min(440px,86vw);box-sizing:border-box;
+  padding:10px 12px 13px 16px;border-radius:10px;overflow:hidden;background:var(--panel2);border:1px solid var(--accent);color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:13px}
+#sendpill.on{display:flex}
+#jobpill.on ~ #sendpill{bottom:98px}
+#sendpill .say{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
+#sendpill .say b,#sendpill .say small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sendpill .say small{color:var(--muted);font-size:11.5px;margin-top:2px}
+#sendpill .x{flex:none;border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:4px 6px}
+#sendpill .btn{flex:none}
+#sendpill .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);transition:width .3s}
 @keyframes draai{to{transform:rotate(360deg)}}
 #ftBack{color:var(--accent);white-space:nowrap;flex:none}
 #ftCopy button,#ftSend button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
 #ftSend{display:inline-flex;align-items:center;gap:6px;min-width:0}
-#ftSend .sendok{color:var(--ok);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
 #ftCopy button:hover,#ftSend button:hover{text-decoration:underline}
 .disk .ej{border:none;background:transparent;color:var(--muted);cursor:pointer;padding:2px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
 .disk .ej:hover{color:var(--text);background:var(--line2)}
@@ -621,6 +630,7 @@ html.lightbg .modal-bg{background:#0005}
 
   <div id="netbar" role="status"><span><b>macOS blokkeert je netwerk voor Free Space.</b> Home Assistant en sturen naar andere toestellen werken nu niet. Zet Free Space in de instelling uit en weer aan.</span><button class="btn" id="netOpen">Instelling openen</button><button class="btn" id="netShut">Later</button></div>
   <div id="jobpill" role="status"><i></i><span></span></div>
+  <div id="sendpill" role="status"></div>
   <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><span id="ftSend"></span><span id="ftBack"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
 </div>
 
@@ -4853,7 +4863,7 @@ if(IS_WINAPP){
 // ---------------------------------------------------------------- sturen naar en ontvangen van andere toestellen (Mac- en Windows-app)
 // Eigen venster, los van modal(): een verzoek dat binnenkomt mag een lopende inlezing niet wegduwen.
 const THIS_PC = IS_WINAPP ? 'deze pc' : 'deze Mac';
-let sendShut = true, sendDrawn = '', sendSeen = null, sendRun = '', sendOkT = 0;
+let sendShut = true, sendDrawn = '', sendSeen = null;
 const sendCount = n => `${num(n)} ${n === 1 ? 'bestand' : 'bestanden'}`;
 const folderName = p => p.split(/[\\/]/).filter(Boolean).pop() || p;       // D:\Project > Project, D:\ > D:
 window.sendShow = () => { sendShut = false; if(window.__scSend) winSend(window.__scSend); };     // de app opent het venster zelf (bestanden uit Finder of Verkenner)
@@ -4861,20 +4871,51 @@ function sendOpen(){ sendShut = false; appPost({cmd: 'sendOpen'}); }
 function sendClose(){ sendShut = true; $('#sendBg').classList.remove('show'); sendDrawn = ''; appPost({cmd: 'sendClose'}); if(window.__scSend) winSend(window.__scSend); }
 function sendItems(d, items){ sendShut = false; appPost({cmd: 'sendItems', disk: isOwn(d) ? '@pc' : d.uuid, paths: items.map(e => e.path)}); }
 function sendBar(done, total){ return `<div class="bigprog"><i style="width:${total ? Math.floor(done / total * 100) : 0}%"></i></div>`; }
+// Sturen en ontvangen lopen door zonder venster: zodra het andere toestel aanneemt, verkleint het vanzelf naar een melding onderaan.
+// Klaar = kort daar melden. Alleen een vraag of iets dat misging, haalt het venster terug.
+let sendMoving = false, pillShut = false, pillDone = null, pillT = 0;
+function sendPill(c){
+  const p = $('#sendpill'), r = pillDone;
+  p.classList.toggle('on', sendShut && (c ? !pillShut : !!r));
+  if(!p.classList.contains('on')){ p.innerHTML = ''; return; }
+  const h = c ? `<button class="say" data-copy="send" title="Klik voor het venster"><b>${esc(c.tip)}</b><small>Je kan gewoon verder werken</small></button><button class="x" title="Verbergen, onderaan blijft het te volgen">&times;</button><div class="bar" style="width:${c.pct}%"></div>`
+    : r.received != null ? `<div class="say" style="cursor:default"><b>${sendCount(r.received)} ontvangen van ${esc(r.who)}</b><small title="${esc(r.dest || '')}">Gecontroleerd${r.dest ? ', in ' + esc(folderName(r.dest)) : ''}</small></div><button class="btn" data-folder>Map tonen</button><button class="x" title="Sluiten">&times;</button>`
+    : `<div class="say" style="cursor:default"><b>${sendCount(r.sent)} aangekomen bij ${esc(r.who)}</b><small>${r.checked ? 'Teruggelezen en gelijk' : 'Verstuurd'}</small></div><button class="x" title="Sluiten">&times;</button>`;
+  if(p.dataset.h === h && p.innerHTML) return;           // niet hertekenen onder een klik
+  p.dataset.h = h; p.innerHTML = h;
+  p.querySelector('.x').onclick = () => { if(c) pillShut = true; else pillDone = null; winSend(window.__scSend); };
+  const f = p.querySelector('[data-folder]'); if(f) f.onclick = () => { appPost({cmd: 'recvFolder'}); pillDone = null; winSend(window.__scSend); };
+}
+const sendFine = r => !!r && !r.error && (r.received != null ? r.received > 0 && !r.missing : r.sent > 0 && !r.failedCount);
 function winSend(s){
+  const fresh = !window.__scSend;                        // pagina net geladen: iets dat al klaar was niet opnieuw melden
   window.__scSend = s;
-  // Een verzoek of iets dat misging: het venster komt vanzelf. Loopt het, dan klapt het één keer weg, en is alles gelukt, dan zegt de regel onderaan dat.
-  const news = s.ask ? 'a' + s.ask.id : s.incoming ? 'i' : s.result ? 'r' + JSON.stringify(s.result) : null;
-  const run = s.ask ? 'a' : s.job ? (s.job.waiting ? 'w' : 'o') : s.incoming ? 'i' : '', good = !s.ask && !s.job && !s.incoming && sendGood(s.result);
-  const fold = run !== sendRun && (run === 'o' || run === 'i') || good && news !== sendSeen;
-  if(good && news !== sendSeen){ clearTimeout(sendOkT); sendOkT = setTimeout(sendOkGone, 60000); }
-  if(news && news !== sendSeen && news !== 'i') sendShut = false;
-  sendSeen = news; sendRun = run;
-  if(fold){ sendShut = true; sendDrawn = ''; if(s.open) appPost({cmd: 'sendClose'}); }
+  // een vraag tussendoor telt niet als lopen: is ze beantwoord, dan verkleint het venster opnieuw
+  const moving = !s.ask && (!!s.incoming || !!(s.job && !s.job.waiting));
+  if(moving && !sendMoving){
+    pillShut = false;
+    if(!sendShut){ sendShut = true; sendDrawn = ''; appPost({cmd: 'sendClose'}); }
+  }
+  sendMoving = moving;
+  if(s.job || s.incoming || s.ask) pillDone = null;
+  // binnenkomend verzoek of iets dat klaar is: het venster komt vanzelf
+  const news = s.ask ? 'a' + s.ask.id : s.result ? 'r' + JSON.stringify(s.result) : null;
+  if(news && news !== sendSeen){
+    if(s.ask || !sendFine(s.result)) sendShut = false;
+    else if(sendShut && !fresh){
+      pillDone = s.result; clearTimeout(pillT);
+      const ms = s.result.received != null ? 20000 : 8000;
+      // zolang niemand kijkt, blijft het staan
+      const gone = () => { if(document.hidden || !document.hasFocus()) pillT = setTimeout(gone, ms); else { pillDone = null; winSend(window.__scSend); } };
+      pillT = setTimeout(gone, ms);
+    }
+  }
+  sendSeen = news;
   $('#sendBg').classList.toggle('show', !sendShut);
   // het rondje staat bij de schijf; geminimaliseerd ook onderaan, met tekst. Een klik haalt het venster terug
   const c = sendCopy();
-  putHtml($('#ftSend'), sendShut && c ? copyRing(c) + `<button data-copy="send">${esc(c.tip)}</button>` : good && sendOkT ? sendOkLine(s.result) : '');
+  sendPill(c);
+  putHtml($('#ftSend'), sendShut && c && pillShut ? copyRing(c) + `<button data-copy="send">${esc(c.tip)}</button>` : '');
   copyState();
   if(sendShut) return;
   const r = s.result, box = $('#sendBox'), addr = $('#sdAddr') && $('#sdAddr').value, typing = document.activeElement && document.activeElement.id === 'sdAddr';
@@ -4885,16 +4926,16 @@ function winSend(s){
       <p><b style="color:var(--text)">${esc(a.who)}</b> (${a.model ? esc(a.model) + ', ' : ''}${esc(a.ip)}) wil ${sendCount(a.count)} sturen, ${fmtBytes(a.total)}.</p>
       <div class="list" style="max-height:170px">${a.names.map(n => `<div>${esc(n)}</div>`).join('')}${a.count > a.names.length ? `<div style="color:var(--dim)">en nog ${num(a.count - a.names.length)}</div>` : ''}</div>
       ${s.pick ? `<label>Bewaren in</label>
-      <div class="ob-chips"><button id="sdDown" class="${s.useCustom ? '' : 'on'}">Downloads</button>${s.useCustom ? `<button class="on" title="${esc(s.custom)}">${esc(folderName(s.custom))}</button>` : ''}<button id="sdPick">Zelf kiezen…</button></div>` : ''}
+      <div class="ob-chips"><button id="sdDown" class="${s.useCustom || s.useProject ? '' : 'on'}">Downloads</button>${a.project ? `<button id="sdProj" class="${s.useProject ? 'on' : ''}" title="${esc(a.project.path)}">${esc(a.project.name)} › ${esc(a.project.folder.split('/').join(' › '))} (${esc(a.project.disk)})</button>` : ''}${s.useCustom ? `<button class="on" title="${esc(s.custom)}">${esc(folderName(s.custom))}</button>` : ''}<button id="sdPick">Zelf kiezen…</button></div>` : ''}
       ${a.note ? `<div class="warnbox" style="margin-top:10px">${esc(a.note)}</div>` : ''}
-      <p style="color:var(--dim);font-size:12px;overflow-wrap:anywhere;margin-top:8px">De bestanden komen in ${esc(s.useCustom ? s.custom : s.dest)}, er wordt niets overschreven. Ken je dit toestel niet, weiger dan.</p>
+      <p style="color:var(--dim);font-size:12px;overflow-wrap:anywhere;margin-top:8px">De bestanden komen in ${esc(s.useProject && a.project ? a.project.path : s.useCustom ? s.custom : s.dest)}, er wordt niets overschreven. Ken je dit toestel niet, weiger dan.</p>
       <div class="actions"><button class="btn" id="sdNo">Weigeren</button><button class="btn primary" id="sdYes">Aannemen</button></div>`;
-    on = {sdDown: () => appPost({cmd: 'recvPlace', custom: false}), sdPick: () => appPost({cmd: 'recvPick'}), sdNo: () => appPost({cmd: 'recvAnswer', id: a.id, yes: false}), sdYes: () => appPost({cmd: 'recvAnswer', id: a.id, yes: true})};
+    on = {sdDown: () => appPost({cmd: 'recvPlace', custom: false}), sdProj: () => appPost({cmd: 'recvPlace', custom: false, project: true}), sdPick: () => appPost({cmd: 'recvPick'}), sdNo: () => appPost({cmd: 'recvAnswer', id: a.id, yes: false}), sdYes: () => appPost({cmd: 'recvAnswer', id: a.id, yes: true})};
   } else if(s.job || s.incoming){
     const j = s.job || s.incoming, out = !!s.job;
     h = `<h2>${out ? 'Sturen naar' : 'Ontvangen van'} ${esc(j.who)}</h2>
-      ${out && j.waiting ? `<p>Wachten tot ${esc(j.who)} de bestanden aanneemt…</p><p style="color:var(--dim);font-size:12px">Je mag intussen verder werken.</p>` : `${sendBar(j.done, j.total)}<p>${fmtBytes(j.done)} van ${fmtBytes(j.total)}${out ? '' : ` · ${num(j.count)} van ${num(j.of)} klaar`}</p>
-      <p style="color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.name || '') || '&nbsp;'}</p><p style="color:var(--dim);font-size:12px">Je mag verder werken, dit loopt door op de achtergrond.</p>`}
+      ${out && j.waiting ? `<p>Wachten tot ${esc(j.who)} de bestanden aanneemt…</p><p style="color:var(--dim);font-size:12px">Daarna verkleint dit venster vanzelf en kan je verder werken.</p>` : `${sendBar(j.done, j.total)}<p>${fmtBytes(j.done)} van ${fmtBytes(j.total)}${out ? '' : ` · ${num(j.count)} van ${num(j.of)} klaar`}</p>
+      <p style="color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.name || '') || '&nbsp;'}</p><p style="color:var(--dim);font-size:12px">Je kan verder werken, dit loopt door op de achtergrond.</p>`}
       <div class="actions"><button class="btn" id="sdStop">Stoppen</button><button class="btn primary" id="sdHide">Minimaliseren</button></div>`;
     on = {sdStop: () => appPost({cmd: out ? 'sendStop' : 'recvStop'}), sdHide: sendClose};
   } else if(r && r.received != null){
@@ -4937,17 +4978,6 @@ function winSend(s){
   box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => appPost({cmd: 'recvSet', mode: b.dataset.mode}));
   if($('#sdAddr')){ $('#sdAddr').value = addr || ''; if(typing) $('#sdAddr').focus(); $('#sdAddr').onkeydown = e => { if(e.key === 'Enter') $('#sdFind').click(); }; }
 }
-// Alles aangekomen: een groene regel onderaan. Ze blijft een minuut, en langer zolang je niet naar Free Space kijkt.
-const sendGood = r => !!r && !r.error && (r.received != null ? r.received > 0 && !r.missing : r.sent > 0 && !r.failedCount);
-function sendOkLine(r){
-  const got = r.received != null, text = got ? `${sendCount(r.received)} ontvangen van ${r.who}, gecontroleerd` : `${sendCount(r.sent)} aangekomen bij ${r.who}${r.checked ? ', gecontroleerd' : ''}`;
-  return `<span class="sendok" title="${esc(text + (got && r.dest ? ', in ' + r.dest : ''))}">${esc(text)}</span>${got ? '<button data-okdir>Map tonen</button>' : ''}`;
-}
-function sendOkGone(){
-  sendOkT = document.hasFocus() ? 0 : setTimeout(sendOkGone, 10000);
-  if(!sendOkT && window.__scSend) winSend(window.__scSend);
-}
-document.addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-okdir]')) appPost({cmd: 'recvFolder'}); });
 function seenAt(t){
   const d = new Date(t * 1000), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((day(new Date()) - day(d)) / 864e5);
   const at = d.toLocaleTimeString('nl-BE', {hour: '2-digit', minute: '2-digit'});
