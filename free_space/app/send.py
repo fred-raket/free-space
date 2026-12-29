@@ -264,6 +264,11 @@ class SendError(Exception):
     pass
 
 
+def _plain(text, most):
+    """Een naam van een ander toestel: één gewone regel, zonder tekens die de leesrichting omkeren."""
+    return "".join(c if c.isprintable() else " " for c in str(text or "")).strip()[:most]
+
+
 class Node:
     """Eén toestel op het netwerk.
     ask(verzoek) wordt gevraagd bij elk binnenkomend verzoek en geeft de map terug, of None om te weigeren.
@@ -436,7 +441,7 @@ class Node:
         with self._lock:
             if len(self._peers) > 500:
                 self._peers.clear()
-            self._peers[fp] = {"id": fp, "alias": str(d.get("alias") or "Onbekend")[:80], "model": str(d.get("deviceModel") or "")[:40],
+            self._peers[fp] = {"id": fp, "alias": _plain(d.get("alias"), 80) or "Onbekend", "model": _plain(d.get("deviceModel"), 40),
                                "type": str(d.get("deviceType") or "")[:20], "ip": ip, "port": port, "fingerprint": fp,
                                "freeSpace": d.get("freeSpace") is True, "seen": time.time()}
         return True
@@ -615,7 +620,7 @@ class Node:
             if self._session and not self._session.over():
                 return 409, None
             total = sum(f["size"] for f in todo.values())
-            dest = self.ask and self.ask({"alias": str(info.get("alias") or "Onbekend")[:80], "model": str(info.get("deviceModel") or "")[:40], "ip": ip,
+            dest = self.ask and self.ask({"alias": _plain(info.get("alias"), 80) or "Onbekend", "model": _plain(info.get("deviceModel"), 40), "ip": ip,
                                           "files": [{"name": "/".join(f["parts"]), "size": f["size"]} for f in todo.values()], "total": total})
             if not dest:
                 return 403, None

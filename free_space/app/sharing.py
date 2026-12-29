@@ -68,9 +68,10 @@ def _quarantine(paths):
 
 
 def _volume(path):
-    """Schijf van een pad, voor het rondje in de pagina: "E:" op Windows, "T7" voor /Volumes/T7, leeg = de Mac zelf."""
+    """Schijf van een pad, voor het rondje in de pagina: "E:" op Windows, "T7" voor /Volumes/T7, leeg = de computer zelf."""
     if sys.platform == "win32":
-        return os.path.splitdrive(path)[0].upper()
+        d = os.path.splitdrive(path)[0].upper()
+        return "" if d == os.environ.get("SystemDrive", "C:").upper() else d
     p = os.path.abspath(path).split("/")
     return p[2] if len(p) > 2 and p[1] == "Volumes" else ""
 

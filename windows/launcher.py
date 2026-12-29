@@ -20,6 +20,9 @@ import webbrowser
 import catalogs
 import disks
 import eject
+import notice
+import pc
+import sendto
 import thumbs
 
 BUNDLED = hasattr(sys, "_MEIPASS")
@@ -200,6 +203,27 @@ def autostart(on=None):
             return False
 
 
+def sendto_command():
+    """Kopiëren naar in Verkenner: programma, argumenten en icoon van de snelkoppeling."""
+    if BUNDLED:
+        return sys.executable, "--stuur", sys.executable
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    return pyw, f'"{os.path.abspath(__file__)}" --stuur', pyw
+
+
+def explorer_link(on=None):
+    """Aan- of uitzetten, of kijken. on wordt onthouden: wie het uitzet, krijgt het niet terug."""
+    name = "Free Space" + INSTANCE[len("FreeSpace"):]
+    try:
+        if on is not None:
+            sendto.switch(name, on, sendto_command())
+            save_settings(sendto=bool(on))
+        return sendto.switch(name)
+    except OSError as e:
+        print("Kopiëren naar:", e)
+        return False
+
+
 # ---------------------------------------------------------------- venster en icoon
 def webview2_version():
     """Versie van WebView2 op deze pc, of "" als het er niet is."""
@@ -238,9 +262,12 @@ class App:
         self.volumes = []                               # aangesloten schijven
         self.scan_stop = threading.Event()
         self.scanning = threading.Lock()
+        self.pc_alias = {}
+        self.quiet, self.pc_tried = False, 0            # bezig met de pc vanzelf in te lezen; laatste poging
         self.thumb_state = {}                           # naam in de catalogus > {"state", "pct"}
         self.thumb_stop = {}                            # naam > Event, zolang er miniaturen gemaakt worden of wachten
         self.thumb_turn = threading.Lock()              # één schijf tegelijk
+        self.notice, self.asked, self.accepted = notice.Notice(), None, None      # melding bij een verzoek; id van de vraag
         self.sharing = None                             # sturen naar en ontvangen van andere toestellen
         self.seeing = threading.Lock()
         self.window = self.tray = None
@@ -339,12 +366,13 @@ class App:
         """De pagina weet nu wie je bent en welke catalogi er zijn."""
         c, wait = self.selected, prefs.get("pendingTeam") or {}
         p = {"first": self.first_time(), "user": prefs.get("user", ""), "mac": prefs.get("mac") or socket.gethostname(),
-             "autostart": autostart(), "share": bool(prefs.get("share")),
+             "autostart": autostart(), "sendto": explorer_link(), "share": bool(prefs.get("share")),
              "catalogs": [{"id": x["id"], "name": x["name"], "url": x["url"]} for x in prefs["catalogs"]], "selected": c["id"]}
         if wait.get("id") == c["id"]:
             p["pendingTeam"] = wait["team"]
         self.js("winPrefs", p)
         self.sharing.push()
+        self.push_pc()
         self.push_disks()
         if c["url"] and self.warned != c["id"] and not catalogs.check(c["url"]):
             self.warned = c["id"]
@@ -376,6 +404,116 @@ class App:
                             **{n: s for n, s in self.thumb_state.items() if n in self.thumb_stop}}
         self.push_thumbs()
         self.js("winMounted", [{"uuid": d["uuid"], "name": d["name"], "letter": v["letter"], "total": v["capacity"], "free": v["free"], "eject": eject.external(v["letter"])} for d, v in on])
+
+    # -------------------------------------------------------- deze pc zelf
+    def pc_name(self):
+        """Eens ingelezen houdt de pc haar naam in die catalogus, anders staat ze er na een andere naam twee keer in."""
+        c = self.selected["id"]
+        return (prefs.get("pcNames") or {}).get(c) or self.pc_alias.get(c) or prefs.get("mac") or socket.gethostname()
+
+    def free_name(self):
+        """Heet een ander toestel in deze catalogus al zo, dan krijgt deze pc een andere naam: ze mag dat toestel niet vervangen."""
+        c = self.selected["id"]
+        if c in (prefs.get("pcNames") or {}):
+            return
+        here = self.catalog_disks()
+        used = {d["name"].casefold() for d in here} | {str(d["uuid"])[4:].casefold() for d in here if str(d["uuid"]).startswith("mac:")}
+        base = name = prefs.get("mac") or socket.gethostname()
+        i = 1
+        while name.casefold() in used:
+            name, i = f"{base} (pc{'' if i == 1 else ' ' + str(i)})", i + 1
+        self.pc_alias[c] = name
+
+    @staticmethod
+    def pc_folders():
+        return pc.folders(prefs.get("pcFolders") or {})
+
+    def push_pc(self):
+        try:
+            self.free_name()
+        except (OSError, ValueError):
+            pass                                        # catalogus antwoordt niet: dan valt er ook niets te vervangen
+        self.js("winPc", {"name": self.pc_name(), "folders": [{"name": f["name"], "label": f["name"]} for f in self.pc_folders()]})
+
+    def pc_folder(self, name=None):
+        """Een map weghalen (name), of een nieuwe laten kiezen. De pagina krijgt het pad niet."""
+        own = prefs.get("pcFolders") or {}
+        if name:
+            own = pc.remove(own, name)
+        else:
+            got = self.dialog(self.webview.FileDialog.FOLDER, directory=os.path.expanduser("~"))
+            if not got:
+                return
+            try:
+                own = pc.add(own, got[0], eject.external)
+            except OSError as e:
+                return self.js("winPcError", str(e))
+        save_settings(pcFolders=own, pcRead={})         # een catalogus op deze pc volgt meteen, zie pc_due
+        self.pc_tried = 0
+        self.push_pc()
+
+    def live_list(self, m):
+        try:
+            items = pc.listing(self.pc_folders(), m.get("path") or "/")
+        except OSError as e:
+            print("Map op deze pc:", e)
+            items = []
+        self.js("winLiveList", {"req": m.get("req"), "items": items})
+
+    def pc_due(self):
+        """Een catalogus op deze pc zelf leest de pc elke dag vanzelf in. Naar een team gaat er nooit iets zonder klik."""
+        c = self.selected
+        return (self.ready.is_set() and not c["url"] and prefs.get("welcomed") and prefs.get("user") and not self.scanning.locked()
+                and time.time() - ((prefs.get("pcRead") or {}).get(c["id"]) or 0) > 20 * 3600 and time.time() - self.pc_tried > 3600)
+
+    def make_room(self):
+        """Wat je zelf vraagt gaat voor: het vanzelf inlezen stopt en begint later opnieuw."""
+        if self.quiet:
+            self.quiet = False                          # ook als de draad nog moet beginnen
+            self.scan_stop.set()
+            if self.scanning.acquire(timeout=30):
+                self.scanning.release()
+            self.pc_tried = time.time() - 3540          # over een minuut opnieuw
+
+    def pc_index(self, user, quiet=False):
+        c = self.selected
+        if not self.scanning.acquire(timeout=1):
+            return
+        if quiet and not self.quiet:                    # intussen vroeg je zelf iets
+            self.scanning.release()
+            return
+        tell = (lambda *a: None) if quiet else self.js
+        try:
+            self.scan_stop.clear()
+            if quiet and not self.quiet:
+                raise disks.Cancelled
+            self.free_name()
+            t0, name, fl, stop = time.time(), self.pc_name(), self.pc_folders(), self.scan_stop.is_set
+            # de server weigert dit ook zelf, maar dan pas na het inlezen
+            if c["url"] and not catalogs.api(self.server.direct, "api/team", 20).get("share_macs"):
+                raise OSError("In deze catalogus worden computers niet ingelezen. Je ziet deze pc wel live.")
+            if not fl:
+                raise OSError("Er staat geen enkele map op de lijst.")
+            print(f"Deze pc ({name}): inlezen gestart, {', '.join(f['name'] for f in fl)}")
+            say = lambda main, sub="", pct=None: tell("winScan", {"main": main, "sub": sub, "pct": pct})
+            rows, unread = pc.scan(fl, lambda n, size, where: say(f"{n:,} bestanden, {size / 1e9:.1f} GB".replace(",", "."), where), stop)
+            info = {"uuid": "mac:" + name, "name": name, "fs": None, "capacity": None, "free": None, "kind": "intern", "is_mount": True,
+                    "folders": [{"name": f["name"], "label": f["name"]} for f in fl]}
+            r = disks.upload(self.server.direct, info, user, "new", rows, lambda n, total: say("Opslaan in de catalogus…", "", n / total * 95), stop)
+            save_settings(pcNames=dict(prefs.get("pcNames") or {}, **{c["id"]: name}), pcRead=dict(prefs.get("pcRead") or {}, **{c["id"]: time.time()}))
+            print(f"Deze pc: klaar, {r['files']} bestanden")
+            tell("winScanDone", {"result": r, "secs": time.time() - t0, "unread": unread[:20], "unreadCount": len(unread), "pc": True})
+            if quiet:
+                self.push_pc()                          # de pagina haalt de lijst opnieuw op
+        except disks.Cancelled:
+            print("Inlezen gestopt")
+            tell("winScanDone", {"cancelled": True})
+        except (OSError, ValueError, KeyError) as e:
+            print("Deze pc inlezen mislukt:", e)
+            tell("winScanDone", {"error": str(e)})
+        finally:
+            self.quiet = False
+            self.scanning.release()
 
     def dialog(self, *a, **k):
         """Een bestand of map kiezen. Windows maakt die map tot werkmap van het programma, en dan kan de schijf niet meer uit."""
@@ -418,6 +556,9 @@ class App:
 
     def watch_disks(self):
         while not self.done.wait(3):
+            if self.pc_due():
+                self.quiet, self.pc_tried = True, time.time()
+                threading.Thread(target=self.pc_index, args=(prefs["user"], True), daemon=True).start()
             now = disks.mounted()
             if [v["id"] for v in now] != [v["id"] for v in self.volumes]:
                 self.volumes = now
@@ -440,7 +581,7 @@ class App:
 
     def disk_index(self, m, text):
         c = self.selected
-        if not self.scanning.acquire(blocking=False):
+        if not self.scanning.acquire(timeout=1):
             return
         try:
             self.scan_stop.clear()
@@ -572,18 +713,87 @@ class App:
     @staticmethod
     def receive_mode():
         m = prefs.get("receive")
-        return m if m in sharing.MODES else "always" if m is True else "open"
+        return m if m in sharing.MODES else "always"
 
     def make_sharing(self, window):
         def push(state):
+            self.ask_changed(state["ask"])
             if self.ready.is_set() and not self.quitting:
                 self.js("winSend", state)
 
         def notify(text):
-            if not self.window.native.Visible or ctypes.windll.user32.IsIconic(ctypes.c_void_p(self.window.native.Handle.ToInt64())):
+            if not self.looking():                      # ook als het venster achter een ander programma staat
                 self.tray.notify(text, "Free Space")
-        self.sharing = sharing.Sharing(os.path.join(DATA, "toestel"), prefs.get("mac") or socket.gethostname(), push, self.show, notify,
+        self.sharing = sharing.Sharing(os.path.join(DATA, "toestel"), prefs.get("mac") or socket.gethostname(), push, self.attention, notify,
                                        mode=self.receive_mode(), window=window, custom=prefs.get("recvFolder"), pick=True)
+
+    def looking(self):
+        """Staat Free Space vooraan?"""
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        if not self.ready.is_set() or not self.window.native.Visible:
+            return False
+        h = self.window.native.Handle.ToInt64()         # klein in de taakbalk kan Windows het nog altijd als voorste venster opgeven
+        return u.GetForegroundWindow() == h and not u.IsIconic(ctypes.c_void_p(h))
+
+    def attention(self):
+        """Iemand wil iets sturen. Kijk je naar Free Space, dan staat de vraag daar al. Anders een melding, en geen venster dat opspringt."""
+        s, a = self.sharing, self.sharing.asking
+        if not a or self.looking():
+            return
+        n, size = a["count"], a["total"]
+        size = f"{size / 1e9:.1f} GB" if size >= 1e9 else f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{max(1, round(size / 1e3))} KB" if size else "0 KB"
+
+        def done(yes):
+            self.asked = None
+            if yes is None:
+                return self.show()
+            self.accepted = a["id"] if yes else None
+            s.answer(a["id"], yes)
+        self.asked = a["id"]
+        what = "een bestand" if n == 1 else f"{n:,} bestanden".replace(",", ".")
+        if not self.notice.ask(f"{a['who']} wil je {what} sturen", f"{', '.join(a['names'][:2])}{'…' if n > 2 else ''} ({size.replace('.', ',')}). Komt in Downloads.", done):
+            self.asked = None
+            self.show()
+        elif s.asking is not a:                         # al voorbij terwijl de melding kwam
+            self.ask_changed(None)
+
+    def ask_changed(self, a):
+        if self.sharing:                                # de stand kan van net voor de vraag zijn: dan zou een verse melding meteen dichtgaan
+            a = self.sharing.asking
+        if self.asked and (a or {}).get("id") != self.asked:                       # beantwoord of te laat: de melding weg
+            self.asked = None
+            self.notice.close()
+        if a and a["id"] == self.accepted and a["note"]:                            # aannemen ging niet: de keuze voor een andere map staat in het venster
+            self.accepted = None
+            threading.Thread(target=self.show, daemon=True).start()
+
+    # -------------------------------------------------------- uit Verkenner
+    def signal(self):
+        """Free Space werd nog eens gestart: het venster tonen, en sturen wat Verkenner meegaf."""
+        self.show()
+        paths = sendto.collect(os.path.join(DATA, "stuur"))
+        if paths and self.sharing and self.ready.is_set():
+            print(f"Uit Verkenner: {len(paths)} gekozen")
+            self.sharing.alias = prefs.get("mac") or socket.gethostname()
+            self.sharing.open(True)
+            for _ in range(60):                         # net gestart: de pagina moet er eerst staan
+                if self.window.evaluate_js("!!(window.sendShow && window.__scPrefs)"):
+                    break
+                time.sleep(.5)
+            self.js("sendShow")
+            if not self.sharing.job:
+                self.offer([p for p in paths if os.path.exists(p)], len(paths))
+
+    def offer(self, found, wanted):
+        """Klaarzetten om te sturen. Wat alleen in OneDrive staat blijft daar: lezen zou het downloaden."""
+        s, away = self.sharing, {p: pc.cloud_only(p) for p in found}
+        s.take([p for p in found if not away[p]], wanted - sum(1 for p in found if away[p]))
+        if any(away.values()):
+            n = sum(away.values())
+            s.result = {"error": ("Eén bestand staat" if n == 1 else f"{n} bestanden staan") + " alleen in OneDrive en niet op deze pc. Free Space downloadt ze niet vanzelf. "
+                                 "Klik er in Verkenner met rechts op, kies Altijd behouden op dit apparaat en probeer opnieuw."}
+            s.push()
 
     def set_receive(self, mode):
         if mode in sharing.MODES:
@@ -597,6 +807,10 @@ class App:
         if s.job:                                       # eerst afwerken wat bezig is, het venster toont dat
             return
         wanted = [str(p) for p in m.get("paths") or []]
+        if uuid == "@pc":
+            fl = self.pc_folders()
+            found = [p for p in (pc.resolve(fl, w) for w in wanted) if p]
+            return self.offer(found, len(wanted))
         try:
             here, links = self.catalog_disks(), self.links(self.selected)
             v = next((v for v in disks.mounted() if (disks.remembered(links, v, here) or {}).get("uuid") == uuid), None)
@@ -664,6 +878,8 @@ class App:
         text = lambda k: str(m.get(k) or "").strip()
         cats = prefs["catalogs"]
         known = next((c for c in cats if c["id"] == text("id")), None)
+        if cmd in ("diskIndex", "pcIndex", "eject", "share", "catSelect", "catNew", "catRename", "catRemove"):
+            self.make_room()
         if cmd == "obProbe":
             self.js("obProbeResult", dict(catalogs.probe(text("url"), cats), input=text("url")))
         elif cmd == "obFind":
@@ -684,6 +900,12 @@ class App:
             self.thumbs(text("name"))
         elif cmd.startswith("send") or cmd.startswith("recv"):
             self.share_command(cmd, m, text)
+        elif cmd == "liveList":
+            self.live_list(m)
+        elif cmd == "pcIndex":
+            self.pc_index(text("user"))
+        elif cmd == "pcFolder":
+            self.pc_folder(text("name") or None)
         elif cmd == "eject":
             self.eject(text("name"))
         elif cmd == "diskStop":
@@ -698,6 +920,9 @@ class App:
             subprocess.Popen(["notepad.exe", LOG])
         elif cmd == "autostart":
             autostart(not autostart())
+            self.push()
+        elif cmd == "explorer":
+            explorer_link(not explorer_link())
             self.push()
         elif cmd == "share" and not self.scanning.locked():
             self.toggle_share()
@@ -762,6 +987,7 @@ class App:
             item("Free Space openen", self.show, default=True),
             item("Openen in de browser", lambda: webbrowser.open(self.server.url)),
             sep,
+            item("Tonen in Kopiëren naar van Verkenner", lambda: explorer_link(not explorer_link()), checked=lambda _: explorer_link()),
             item("Starten bij het aanmelden", lambda: autostart(not autostart()), checked=lambda _: autostart()),
             item("Bereikbaar voor andere toestellen", self.toggle_share, checked=lambda _: bool(prefs.get("share"))),
             item("Altijd bestanden ontvangen, ook zonder venster", lambda: self.set_receive("open" if self.receive_mode() == "always" else "always"), checked=lambda _: self.receive_mode() == "always", visible=bool(self.webview)),
@@ -802,17 +1028,19 @@ def message(text):
 def main():
     global prefs
     os.makedirs(DATA, exist_ok=True)
-    if "--miniaturen" in sys.argv:
+    if "--miniaturen" in sys.argv[:2]:
         return thumbs.worker()
-    if "--server" in sys.argv:
+    if "--server" in sys.argv[:2]:
         log_to_file()
         return serve_child()
-    hidden = "--achtergrond" in sys.argv
+    if "--stuur" in sys.argv[:2]:                       # uit Verkenner: klaarleggen, en dan het gewone starten
+        sendto.leave(os.path.join(DATA, "stuur"), sys.argv[2:])
+    hidden = "--achtergrond" in sys.argv[:2]
     app, started = None, threading.Event()
 
     def show():
         if started.wait(60) and app:
-            app.show()
+            app.signal()
     if not first_instance(show):
         return
     open_log()
@@ -833,6 +1061,10 @@ def main():
             print("Geen eigen venster:", e)
         app = App(server, webview)
         started.set()
+        if prefs.get("sendto") is None and BUNDLED and INSTANCE == "FreeSpace" or prefs.get("sendto"):
+            explorer_link(True)                         # standaard aan, en juist als het programma verhuisd is
+        if not hidden and os.path.isdir(os.path.join(DATA, "stuur")):
+            threading.Thread(target=app.signal, daemon=True).start()
         app.run(hidden)
         server.stop()
         print("Gestopt.")

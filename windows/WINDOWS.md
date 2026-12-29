@@ -22,6 +22,7 @@ Stand op 28 december 2026 (Windows 10, Python 3.12.10):
 - Punt 1 klaar: zelftest `ALLES OK`.
 - Punt 3 klaar (28 december 2026, Windows naar Mac over wifi): vanzelf gevonden, 203 bestanden aangekomen, teruggelezen en gelijk. Groot bestand ongeveer 17 MB/s. Kleine bestanden gingen traag (5 per seconde, een antwoord over wifi duurt 100 ms), daarom gaan bestanden onder 4 MB nu met acht tegelijk (`SMALL`, `TOGETHER`): 200 bestanden in 8 s in plaats van 38 s.
 - Punt 2 klaar (28 december 2026, Mac naar Windows over wifi, netwerk stond op Openbaar): vanzelf gevonden, 203 bestanden aangekomen, teruggelezen en gelijk. Groot bestand ongeveer 30 MB/s. De Mac had nog de oude `send.py` (kleine bestanden een voor een).
+- Deze pc tonen en inlezen GEBOUWD (29 december 2026, niet getest door Fred): `windows/pc.py` (mappen via Known Folders, `listing`, `scan`, `resolve`, `cloud_only`), `App.pc_index`/`pc_due`/`push_pc`/`free_name` in `launcher.py`, `winPc`/`pcInspector`/`pcDialog` in de pagina. `uuid` = `mac:` + naam, zodat de regel `share_macs` op de server ook voor pc's geldt. Vanzelf inlezen alleen bij een catalogus op de pc zelf, nooit naar een team. Paden beginnen met de naam van de map (`/Documenten/...`), het echte pad gaat niet naar de catalogus. Tests: `pc.known_path` vervangen, nooit de echte mappen.
 - Knop Stuur naar... op Windows GEBOUWD (28 december 2026, niet getest door Fred): `free_space/app/sharing.py` (tot 28 december 2026 in `windows/`; `Sharing`: toestel alleen op het netwerk als het venster open staat, er iets loopt of ontvangen aan staat; vraag bij elk verzoek; na weigeren 30 s stil voor dat adres), `share_command` in `launcher.py`, `winSend` in de pagina (eigen venster `#sendBg`, los van `modal()`). Instelling `receive` in `app.json`, zie onderaan voor de drie standen. Getest met een tweede toestel op dezelfde pc. Nog te doen: de exe met de Mac en met LocalSend op een telefoon, de knop in de Mac-app (op de Mac). Vanuit de catalogus: rechtermuisknop (`#ctx` in de pagina, `sendItems` > `send_items` in `launcher.py`, `disks.inside` houdt elk pad binnen de schijf).
 - Hersteld in `send.py`: paden van meer dan 260 tekens (`long_path`, ervoor `\\?\`), namen als `con .txt` en met een kapot teken, een map met de naam van een bestand, een weigering die soms niet aankwam (`drain`).
 - `disk_hash` leest op Windows nu van de schijf zelf (`FILE_FLAG_NO_BUFFERING`, `_open_unbuffered`): 631 MB/s, uit het geheugen 798 MB/s. Kan een schijf het niet, dan gewoon lezen.
@@ -57,10 +58,12 @@ GEBOUWD 28 december 2026 op de Mac, nog niet getest met de Windows-laptop:
 GEBOUWD op de Mac, 28 december 2026 (getest in een proefapp met het echte venster, nog niet door Fred):
 - Het venster toont alleen Downloads en "Zelf kiezen…"; de naam van de vorige map komt er pas na het kiezen (beslist door Fred, ook voor Windows).
 - Map kiezen bij ontvangst: `Share.pickPlace` (`NSOpenPanel` als blad), `Prefs.receiveFolder`. Een pad van de pagina wordt nooit doorgegeven.
-- Minimaliseren tijdens sturen of ontvangen: rondje bij de schijf (`sendCopy`, `vol` in de stand: "E:" via `letter` uit `winMounted`) en onderaan (`#ftSend`), klik = venster terug. Gevraagd door Fred, op Windows zag hij niets, en `Sharing.go` geeft nu ook een melding als sturen klaar of mislukt is. Op Windows nog niet gedraaid.
-- Rechtermuisknop: het menu op de Mac wacht niet meer op `clickItem` en toont de naam. `S.inspTurn`: een traag antwoord van een vorige klik verandert de selectie niet meer (geldt ook voor Windows, daar nog nakijken). `ctxPick` zet bij het kiezen in het Mac-menu de selectie terug van toen het openging.
+- Minimaliseren tijdens sturen of ontvangen: rondje bij de schijf (`sendCopy`, `vol` in de stand: "E:" via `letter` uit `winMounted`) en onderaan (`#ftSend`), klik = venster terug. Gevraagd door Fred, op Windows zag hij niets, en `Sharing.go` geeft nu ook een melding als sturen klaar of mislukt is. Op Windows getest op 29 december 2026 met een tweede toestel op dezelfde pc. Daar hersteld: het rondje bij de schijf werd niet getekend (`copySlot`), de schijf van de pc zelf geeft nu een lege `vol`, en de melding komt ook als het venster achter een ander programma staat.
+- Rechtermuisknop: het menu op de Mac wacht niet meer op `clickItem` en toont de naam. `S.inspTurn`: een traag antwoord van een vorige klik verandert de selectie niet meer (geldt ook voor Windows, nagekeken met een trage catalogus). `ctxPick` zet bij het kiezen in het Mac-menu de selectie terug van toen het openging.
 
-## Nog te doen op Windows: melding bij een verzoek (29 december 2026)
+## Melding bij een verzoek: GEBOUWD op Windows, 29 december 2026 (niet getest door Fred)
+
+`windows/notice.py` (eigen venster met ctypes, `WS_EX_NOACTIVATE`, knoppen zijn echte Windows-knoppen), `App.attention`/`ask_changed`/`looking` in `launcher.py`. In rust 0,000 s processor in 30 s. Gemeten: de melding verandert het voorste venster niet. Bij starten met `--achtergrond` toont en verbergt pywebview zijn venster wel even (`winforms.py`, `Show`/`Hide`): 0,1 s heeft het de toetsen, nog niet opgelost. Een echte Windows-melding met knoppen vraagt een geregistreerd programma. De opdracht was:
 
 Fred wil altijd bereikbaar zijn zolang Free Space draait, ook zonder venster, met een melding in plaats van een venster dat opspringt. Op de Mac gebouwd, het gedeelde deel (`send.py`, `sharing.py`, de pagina) is op Windows nog niet gedraaid.
 
@@ -70,7 +73,9 @@ Fred wil altijd bereikbaar zijn zolang Free Space draait, ook zonder venster, me
 4. Pas als dat werkt: `receive_mode()` in `launcher.py` standaard "always". Wie zelf koos, houdt zijn keuze.
 5. De lijst "Laatst gezien … nu niet bereikbaar" nakijken in het venster Stuur naar.
 
-## Nog te doen op Windows: sturen vanuit Verkenner (29 december 2026)
+## Sturen vanuit Verkenner: Kopiëren naar GEBOUWD op Windows, 29 december 2026 (niet getest door Fred), Delen nog niet
+
+`windows/sendto.py`: snelkoppeling (`IShellLinkW`), en doorgeven met een bestandje in `%APPDATA%\FreeSpace\stuur` plus het signaal `Toon` (`leave`, `collect`, `App.signal`, `App.offer`). Standaard aan bij de gebouwde exe, onthouden in `sendto` in `app.json`; een testkopie (`FREESPACE_INSTANCE`) maakt er vanzelf geen. Berichten van de pagina die met `send` beginnen gaan naar `share_command`, daarom heet dit bericht `explorer`. De opdrachtregel van Windows houdt op bij 32.767 tekens (ongeveer 300 bestanden): kies dan de map. De opdracht was:
 
 Fred wil Free Space in **Delen** (rechtermuisknop > Delen), met **Kopiëren naar** (Send to) als tweede keuze. Op de Mac is het "Stuur met Free Space…" in Finder.
 

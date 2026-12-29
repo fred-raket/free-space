@@ -138,9 +138,24 @@ def ext_of(name):
     return name[i + 1:].lower() if i > 0 else ""
 
 
-def scan(root, progress=lambda files, size, where: None, cancelled=lambda: False):
+def link(st):
+    return bool(st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT) and st.st_reparse_tag in (
+        stat.IO_REPARSE_TAG_SYMLINK, stat.IO_REPARSE_TAG_MOUNT_POINT)
+
+
+def hidden(st):
+    return bool(st.st_file_attributes & (stat.FILE_ATTRIBUTE_HIDDEN | stat.FILE_ATTRIBUTE_SYSTEM))
+
+
+def full(path):
+    """Ook paden langer dan 260 tekens."""
+    path = os.path.abspath(path)
+    return "\\\\?\\UNC" + path[1:] if path.startswith("\\\\") else "\\\\?\\" + path
+
+
+def scan(root, progress=lambda files, size, where: None, cancelled=lambda: False, hide=False):
     """Geeft (rijen, mappen die niet te lezen waren). Een rij: tmp, parent, name, rel, is_dir, size, mtime, ext, children, en vijf keer leeg."""
-    top = "\\\\?\\" + os.path.abspath(root)             # ook paden langer dan 260 tekens
+    top = full(root)                                    # hide: verborgen bestanden overslaan (op de pc zelf)
     rows = [[0, None, "", "/", 1, 0, 0, "", 0] + [None] * 5]
     stack, unread, files, size, last = [(top, 0)], [], 0, 0, time.time()
 
@@ -152,10 +167,6 @@ def scan(root, progress=lambda files, size, where: None, cancelled=lambda: False
             if path == top or not os.path.isdir(top):
                 raise OSError("De schijf is niet meer te lezen. Er is niets gewijzigd in de catalogus.")
             return None
-
-    def link(st):
-        return bool(st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT) and st.st_reparse_tag in (
-            stat.IO_REPARSE_TAG_SYMLINK, stat.IO_REPARSE_TAG_MOUNT_POINT)
 
     def bundle_size(path):
         total, todo = 0, [path]
@@ -178,7 +189,7 @@ def scan(root, progress=lambda files, size, where: None, cancelled=lambda: False
             unread.append(rel)
             continue
         for e, st in items:
-            if e.name in SKIP or e.name.startswith("._") or link(st):
+            if e.name in SKIP or e.name.startswith("._") or link(st) or hide and hidden(st):
                 continue
             r, i, is_dir = ("" if rel == "/" else rel) + "/" + e.name, len(rows), stat.S_ISDIR(st.st_mode)
             rows[did][8] += 1

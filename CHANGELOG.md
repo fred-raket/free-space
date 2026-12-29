@@ -16,6 +16,12 @@
   - Een schijf in APFS of Mac OS Uitgebreid kan Windows niet lezen.
   - **Waarom:** de Mac en Windows geven een schijf elk een andere ID (gevraagd door Fred).
 
+- **Je eigen pc op Windows.** Links onder Intern staat deze pc met je Bureaublad, Documenten, Downloads, Afbeeldingen en Video's. Bladeren werkt meteen, en met de rechtermuisknop kan je alles versturen. Mappen toevoegen of weghalen doe je rechts.
+  - Een catalogus alleen op deze pc leest die mappen elke dag vanzelf in, zodat je er ook in kan zoeken. In een teamcatalogus kan het alleen als "Computers inlezen en overal tonen" aan staat, en pas als je op "Deze pc inlezen" klikt.
+  - Windows, programma's en verborgen bestanden worden overgeslagen. Wat alleen in OneDrive staat, zie je wel, maar wordt nooit gedownload, ook niet bij het versturen.
+  - Nog niet: miniaturen van bestanden op de pc zelf.
+  - **Waarom:** gevraagd door Fred, op de Mac kon dit al.
+
 - **Uitwerpen op Windows.** De knop bij een aangesloten schijf, zoals op de Mac. Lopende miniaturen op die schijf stoppen eerst. Staat er nog iets open op de schijf, dan weigert Windows en blijft ze aangesloten.
   - **Waarom:** gevraagd door Fred, op Windows moest dat via het icoon bij de klok.
 
@@ -46,6 +52,9 @@
   - In de lijst staat ook wie je de laatste 30 dagen zag en nu niet bereikbaar is, met wanneer.
   - Free Space vraagt bij elk verzoek of je het aanneemt. Er wordt nooit iets overschreven.
   - Tijdens het sturen of ontvangen kan je het venster minimaliseren: een rondje toont de voortgang bij de schijf en onderaan, zoals bij gewoon kopiëren. Je krijgt een melding als het klaar is.
+  - Op Windows komt een verzoek nu als melding rechtsonder, met Aannemen en Weigeren. Er springt geen venster meer op en wat je aan het typen bent, loopt gewoon door. Zo ben je ook bereikbaar als het venster dicht is.
+  - Het venster van Stuur naar klapt vanzelf weg zodra het andere toestel de bestanden aanneemt. De voortgang en "aangekomen, gecontroleerd" staan dan onderaan. Zo zie je dat je niet hoeft te wachten. Het venster komt alleen terug als er iets misging.
+  - In Verkenner: rechtermuisknop, Kopiëren naar, Free Space. De bestanden staan dan klaar in Stuur naar. Uitzetten kan in het menu Free Space.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.
   - Op de Mac met de knop bovenaan, of in het menu van de rechtermuisknop.
   - Nog niet: verdergaan met een half bestand.

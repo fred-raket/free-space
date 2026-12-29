@@ -181,7 +181,8 @@ label.bkon input{accent-color:var(--accent);margin:0}
 @keyframes draai{to{transform:rotate(360deg)}}
 #ftBack{color:var(--accent);white-space:nowrap;flex:none}
 #ftCopy button,#ftSend button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
-#ftSend{display:inline-flex;align-items:center;gap:4px}
+#ftSend{display:inline-flex;align-items:center;gap:6px;min-width:0}
+#ftSend .sendok{color:var(--ok);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
 #ftCopy button:hover,#ftSend button:hover{text-decoration:underline}
 .disk .ej{border:none;background:transparent;color:var(--muted);cursor:pointer;padding:2px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
 .disk .ej:hover{color:var(--text);background:var(--line2)}
@@ -639,7 +640,7 @@ function fmtDateTime(t){ if(!t) return '–'; return new Date(t*1000).toLocaleSt
 function fmtIso(d){ if(!d) return '–'; const [y,m,dd] = d.split('-'); return `${dd}/${m}/${y}`; }
 function fmtDur(s){ if(s==null) return '–'; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); }
 function ago(t){ if(!t) return 'nooit'; const d=(Date.now()/1000-t)/86400; if(d<1) return 'vandaag'; if(d<2) return 'gisteren'; if(d<60) return Math.floor(d)+' dagen geleden'; return fmtDate(t); }
-const KIND = k => k === 'ssd' ? 'SSD' : k === 'hdd' ? 'HDD' : k === 'intern' ? 'Mac' : k === 'kaart' ? 'Kaart' : '';
+const KIND = k => k === 'ssd' ? 'SSD' : k === 'hdd' ? 'HDD' : k === 'intern' ? (IS_WIN ? 'Pc' : 'Mac') : k === 'kaart' ? 'Kaart' : '';
 // projectmap: begint met een datum, of met een projectnummer als dat zo ingesteld is
 const isProject = name => /^(\d{6}|(19|20)\d{2}-\d{2}-\d{2})/.test(name || '') ||
   (teamVal('proj_name') === 'number' && new RegExp('^' + (teamVal('num_prefix') || '').replace(/[^A-Za-z]/g, '') + '\\d' + (teamVal('num_len') ? `{${teamVal('num_len')}}` : '{3,10}') + '(?!\\d)', 'i').test(name || ''));
@@ -718,6 +719,9 @@ function toggleDsort(e){
 // Een Mac herken je aan het soort "intern", of aan hoe de app hem inleest (uuid "mac:…", met een lijst mappen),
 // ook als iemand er per ongeluk HDD of SSD bij koos.
 const isMacDisk = d => d.kind === 'intern' || String(d.uuid || '').startsWith('mac:') || !!(d.folders && d.folders !== '[]');
+// deze computer zelf: de Mac-app en de Windows-app kennen elk hun eigen naam
+const ownName = () => IS_WINAPP ? (window.__scPc || {}).name : (window.__scPrefs || {}).mac;
+const isOwn = d => !!d && (d.live || (d.kind === 'intern' && !!ownName() && d.name === ownName()));
 const LIVE_MAC = name => ({id: -1, root_id: -1, name, kind: 'intern', live: true, total_size: 0, file_count: 0});
 // map op de Mac live ophalen (de app leest ze rechtstreeks); nummers per pad, zodat selecties blijven kloppen
 S.liveIds = new Map(); let liveSeq = -1000000, liveReq = 0; const liveWait = {};
@@ -736,8 +740,8 @@ window.liveListDone = (r, items) => {
 function otherMac(d){
   if(!isMacDisk(d)) return false;
   if(S.team && S.team.share_macs) return false;     // Macs gedeeld in deze catalogus: overal tonen
-  const me = (window.__scPrefs || {}).mac;
-  if(inMacApp() && me) return d.name !== me;
+  const me = ownName();
+  if((inMacApp() || IS_WINAPP) && me) return d.name !== me;
   // in de browser (bv. Home Assistant): alleen de Mac die jij zelf inleest (op je gebruikersnaam), anders geen enkele
   const u = (localStorage.getItem('user') || '').trim().toLowerCase();
   return !u || (d.indexed_by || '').trim().toLowerCase() !== u;
@@ -745,8 +749,8 @@ function otherMac(d){
 async function loadDisks(){
   S.disks = sortDisks((await api('/api/disks')).filter(d => !otherMac(d)));
   // Je eigen Mac staat niet in deze catalogus (bv. in een team): toch tonen, live van de schijf (Mac-app)
-  const me = (window.__scPrefs || {}).mac;
-  if(inMacApp() && me && !S.disks.some(d => d.name === me)) S.disks.push(LIVE_MAC(me));
+  const me = ownName();
+  if((inMacApp() || IS_WINAPP) && me && !S.disks.some(d => d.name === me)) S.disks.push(LIVE_MAC(me));
   const hadDisk = !!S.disk;
   let moved = null;
   if(S.disk){
@@ -755,7 +759,7 @@ async function loadDisks(){
     // de catalogus werd vernieuwd (bv. nieuwe kopie op de Mac) en de schijf kreeg een ander nummer: dezelfde schijf terugzoeken
     if(!S.disk) moved = S.disks.find(d => (old.uuid && d.uuid === old.uuid) || d.name === old.name) || null;
   }
-  const groups = [['kaart','Kaarten'], ['ssd','SSD'], ['hdd','HDD'], [null,'Type onbekend'], ['intern','Intern · eigen Mac']];
+  const groups = [['kaart','Kaarten'], ['ssd','SSD'], ['hdd','HDD'], [null,'Type onbekend'], ['intern', IS_WIN ? 'Intern · eigen pc' : 'Intern · eigen Mac']];
   let html = '';
   const now = Date.now() / 1000;
   // een kaart staat in de zijbalk zolang ze aangesloten is, en nog een uur daarna
@@ -813,13 +817,13 @@ window.thumbState = () => {
   if(big) big.textContent = thumbLabel(big.dataset.tn, true);
 };
 // kopie bezig naar deze schijf: rondje met de voortgang, klik = het kopieervenster terug naar voren
-const copyKey = d => d.live || (d.kind === 'intern' && d.name === (window.__scPrefs || {}).mac) ? '@mac' : diskOn(d) ? mountName(d) : '';
+const copyKey = d => isOwn(d) ? '@mac' : diskOn(d) ? mountName(d) : '';
 // sturen naar of ontvangen van een ander toestel, als een gewone kopie: bij de schijf waar het vandaan komt of heen gaat
 function sendCopy(){
   const s = window.__scSend || {}, j = s.job || s.incoming;
   if(!j) return null;
   const pct = j.total ? Math.floor(j.done / j.total * 100) : 0, v = j.vol || '';
-  const on = IS_WINAPP ? ((window.__scVolumes || []).find(x => v && x.letter.toUpperCase() === v) || {}).name : v || '@mac';
+  const on = !v ? '@mac' : IS_WINAPP ? ((window.__scVolumes || []).find(x => x.letter.toUpperCase() === v) || {}).name : v;
   return {id: 'send', pct, done: false, disks: on ? [on] : [],
     tip: j.waiting ? `Wachten op ${j.who}` : `${s.job ? 'Sturen naar' : 'Ontvangen van'} ${j.who}: ${pct}%`};
 }
@@ -836,10 +840,12 @@ function copyRing(c){
     <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" transform="rotate(-90 9 9)" stroke-dasharray="${(len * (c.done ? 100 : Math.max(c.pct, 2)) / 100).toFixed(1)} ${len.toFixed(1)}"/>
     ${c.done ? (c.ok ? '<path d="M6 9.2 8.2 11.3 12 7" stroke="currentColor" stroke-width="1.6"/>' : '<path d="M9 5.5v4M9 12v.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>') : ''}</svg></button>`;
 }
-const copySlot = d => { const k = inMacApp() ? copyKey(d) : ''; return k ? `<span class="cpslot" data-ck="${esc(k)}">${copyRing(copyOf(k))}</span>` : ''; };
+// alleen vervangen wat verandert, anders gaat een klik tijdens het bijwerken verloren
+const putHtml = (el, h) => { if(el._h !== h){ el._h = h; el.innerHTML = h; } };
+const copySlot = d => { const k = inMacApp() || IS_WINAPP ? copyKey(d) : ''; return k ? `<span class="cpslot" data-ck="${esc(k)}">${copyRing(copyOf(k))}</span>` : ''; };
 // de app meldt de voortgang: alleen de rondjes en de regel onderaan bijwerken
 window.copyState = () => {
-  document.querySelectorAll('.cpslot').forEach(s => { s.innerHTML = copyRing(copyOf(s.dataset.ck)); });
+  document.querySelectorAll('.cpslot').forEach(s => putHtml(s, copyRing(copyOf(s.dataset.ck))));
   const l = window.__scCopies || [], c = l.find(x => !x.done && x.pct > 0) || l.find(x => !x.done) || l[l.length - 1];
   $('#ftCopy').innerHTML = c ? `<button data-copy="${c.id}">${c.done ? (c.ok ? 'Kopie klaar' : 'Kopie: niet alles gelukt') + ': ' + esc(c.title) : `Kopiëren naar ${esc(c.title)}: ${c.pct}%`}</button>` : '';
 };
@@ -918,13 +924,13 @@ function diskCard(d){
   }
   if(d.live){
     return `<div class="disk ${S.disk && S.disk.id===d.id ? 'sel':''}" data-id="${d.id}">
-      <div class="top"><span class="dot"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}</div>
-      <div class="status" style="margin-top:6px">Live van deze Mac · niet ingelezen</div>
+      <div class="top"><span class="dot ${IS_WINAPP && isOwn(d) ? 'on' : ''}"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}</div>
+      <div class="status" style="margin-top:6px">Live van deze ${PC} · niet ingelezen</div>
     </div>`;
   }
   if(d.kind === 'intern'){
     return `<div class="disk ${S.disk && S.disk.id===d.id ? 'sel':''}" data-id="${d.id}">
-      <div class="top"><span class="dot"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}</div>
+      <div class="top"><span class="dot ${IS_WINAPP && isOwn(d) ? 'on' : ''}"></span><span class="nm">${esc(d.name)}</span>${copySlot(d)}</div>
       <div class="meta" style="margin-top:6px"><span>${fmtBytes(d.total_size)} in ${macFolders(d).length} mappen</span></div>
       <div class="status">${d.file_count ? num(d.file_count) + ' ' + (d.file_count===1?'bestand':'bestanden') : '<b style="color:var(--text)">leeg</b>'} · ${ago(d.last_indexed)}${d.indexed_by ? ' door '+esc(d.indexed_by):''}</div>
     </div>`;
@@ -941,6 +947,7 @@ function diskCard(d){
 }
 const DEFAULT_MAC_FOLDERS = [{name:'Desktop', label:'Bureaublad', startIn:'desktop'}, {name:'Documents', label:'Documenten', startIn:'documents'}];
 function macFolders(d){
+  if(IS_WINAPP && isOwn(d)) return window.__scPc.folders;      // de lijst staat op de pc zelf
   try{ const f = JSON.parse(d.folders || 'null'); if(Array.isArray(f) && f.length) return f; }catch(e){}
   return DEFAULT_MAC_FOLDERS;
 }
@@ -1986,7 +1993,7 @@ function liveInspect(id){
   if(!e) return;
   const disk = S.disk;
   $('#insp').innerHTML = `
-    <div class="thumb">${big(ICONS[e.kind] || ICONS.file, 44)}${!e.is_dir && thumbable(e.name) ? `<img class="timg" ${thumbAttrs(e, disk, 640)} alt="" onload="this.classList.add('ok')">` : ''}</div>
+    <div class="thumb">${big(ICONS[e.kind] || ICONS.file, 44)}${!IS_WINAPP && !e.is_dir && thumbable(e.name) ? `<img class="timg" ${thumbAttrs(e, disk, 640)} alt="" onload="this.classList.add('ok')">` : ''}</div>
     <h3>${esc(e.name)}</h3><span class="badge">${e.is_dir ? 'Map' : (KIND_NL[e.kind] || 'Bestand')}${e.ext ? ' · ' + esc(e.ext.toUpperCase()) : ''}</span>
     <dl class="kv">
       <dt>Schijf</dt><dd><span class="disktag">${esc(disk.name)}</span><span class="kindtag">live</span></dd>
@@ -1994,13 +2001,15 @@ function liveInspect(id){
       ${e.is_dir ? `<dt>Inhoud</dt><dd>${num(e.child_count || 0)} items</dd>` : `<dt>Grootte</dt><dd>${fmtBytes(e.size)}</dd>`}
       <dt>Gewijzigd</dt><dd>${fmtDateTime(e.mtime)}</dd>
     </dl>
-    ${actionButtons()}
-    <p style="color:var(--dim);font-size:12px;margin-top:10px">Live van deze Mac: niet ingelezen in de catalogus, dus collega's zien dit niet.</p>`;
+    ${IS_WINAPP ? '<button class="btn wide" id="liveSend">Stuur naar…</button>' : actionButtons()}
+    <p style="color:var(--dim);font-size:12px;margin-top:10px">Live van deze ${PC}: niet ingelezen in de catalogus, dus collega's zien dit niet.</p>`;
+  if($('#liveSend')) $('#liveSend').onclick = () => sendItems(disk, [e]);
   S.selItems = [{path: e.path, is_dir: e.is_dir, size: e.size, mtime: e.mtime}];
   S.selDisk = disk.name;
 }
 function diskInspector(d){
   S.inspTurn = (S.inspTurn || 0) + 1;
+  if(d.live && IS_WINAPP) return pcInspector(d);
   if(d.live){
     $('#insp').innerHTML = `<div class="thumb">${big(ICONS.mac || ICONS.folder, 44)}</div><h3>${esc(d.name)}</h3><span class="badge">Deze Mac · live</span>
       <p style="color:var(--muted);font-size:13px;line-height:1.5;margin-top:12px">Je Mac wordt niet ingelezen in deze catalogus. Je ziet hem hier live: bladeren, slepen, kopiëren en plakken werken gewoon, maar collega's zien hem niet en hij telt niet mee bij zoeken.</p>`;
@@ -2024,9 +2033,9 @@ function diskInspector(d){
   const fl = intern ? macFolders(d) : [];
   $('#insp').innerHTML = `
     <div class="thumb" style="height:110px"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#636366" stroke-width="1.4">${intern ? '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>' : '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="16.5" cy="15.5" r="1.2"/><path d="M7 8h10"/>'}</svg></div>
-    <h3>${esc(d.name)}</h3><span class="badge">${intern ? 'Intern · Mac' : (KIND(d.kind) || 'Type onbekend') + (d.capacity ? ' · ' + fmtBytes(d.capacity) : '')}</span>
+    <h3>${esc(d.name)}</h3><span class="badge">${intern ? 'Intern · ' + (IS_WIN && isOwn(d) ? 'pc' : IS_WIN ? 'computer' : 'Mac') : (KIND(d.kind) || 'Type onbekend') + (d.capacity ? ' · ' + fmtBytes(d.capacity) : '')}</span>
     <dl class="kv">
-      <dt>Type</dt><dd><select class="capsel" id="dKind"><option value="">Kies…</option><option value="ssd" ${d.kind==='ssd'?'selected':''}>SSD</option><option value="hdd" ${d.kind==='hdd'?'selected':''}>HDD</option><option value="intern" ${intern?'selected':''}>Intern (Mac)</option></select></dd>
+      <dt>Type</dt><dd><select class="capsel" id="dKind"><option value="">Kies…</option><option value="ssd" ${d.kind==='ssd'?'selected':''}>SSD</option><option value="hdd" ${d.kind==='hdd'?'selected':''}>HDD</option><option value="intern" ${intern?'selected':''}>Intern (${IS_WIN ? 'pc' : 'Mac'})</option></select></dd>
       ${intern ? '' : `<dt>Grootte</dt><dd><select class="capsel" id="dCap">${capOptions(d.capacity)}</select></dd>`}
       <dt>Gebruikt</dt><dd>${fmtBytes(d.total_size)}${free != null && !intern ? `<br><span style="color:var(--muted)">${freeText(d)}</span>` : ''}${extra && !intern ? `<br><span style="color:var(--dim)" title="${HIDDEN_TIP}">+ ${fmtBytes(extra)} niet in de catalogus</span>` : ''}</dd>
       <dt>Bestanden</dt><dd>${num(d.file_count)}</dd>
@@ -2034,9 +2043,9 @@ function diskInspector(d){
     </dl>
     ${!intern && (inMacApp() || IS_WINAPP) && diskOn(d) ? `<button class="btn wide" id="thumbBig" data-tn="${esc(mountName(d))}" onclick="thumbClick(this.dataset.tn)">${thumbLabel(mountName(d), true)}</button>` : ''}
     ${intern ? `<div class="sect">Mappen</div>
-      ${fl.map((f, i) => `<div class="pres"><div class="t"><b>${esc(f.label || f.name)}</b><small>${esc(f.name)}</small></div><button class="btn rw" onclick="removeMacFolder(${d.id},${i})" title="Niet meer indexeren">Weghalen</button></div>`).join('')}
-      ${!inMacApp() || d.name === (window.__scPrefs || {}).mac ? `<button class="btn wide rw" onclick="addMacFolder(${d.id})">Map toevoegen${inMacApp() ? '…' : ''}</button>` : ''}
-      ${!inMacApp() ? `<button class="btn wide primary rw" onclick="startMacIndex(${d.id})">${IS_WIN ? 'Pc' : 'Mac'} opnieuw indexeren</button>`
+      ${fl.map((f, i) => `<div class="pres"><div class="t"><b>${esc(f.label || f.name)}</b>${f.label && f.label !== f.name ? `<small>${esc(f.name)}</small>` : ''}</div><button class="btn rw" onclick="removeMacFolder(${d.id},${i})" title="Niet meer indexeren">Weghalen</button></div>`).join('')}
+      ${!(inMacApp() || IS_WINAPP) || isOwn(d) ? `<button class="btn wide rw" onclick="addMacFolder(${d.id})">Map toevoegen${inMacApp() || IS_WINAPP ? '…' : ''}</button>` : ''}
+      ${IS_WINAPP && !isOwn(d) ? '' : !inMacApp() ? `<button class="btn wide primary rw" onclick="startMacIndex(${d.id})">${IS_WIN ? 'Pc' : 'Mac'} opnieuw indexeren</button>`
         : d.name === (window.__scPrefs || {}).mac ? `<button class="btn wide primary rw" onclick="startMacIndex(${d.id})" title="Free Space leest de mappen hierboven opnieuw in">Mac nu bijwerken</button>` : ''}` : ''}
     ${bk}
     <div style="height:14px"></div>
@@ -3746,6 +3755,7 @@ function askDetails(src, user, decision, known){
 // ---------------------------------------------------------------- Mac (Intern)
 async function startMacIndex(diskId, st){
   if(inMacApp()) return appPost({cmd: 'macNow'});      // Free Space leest de Mac zelf in, zoals via het menu
+  if(IS_WINAPP) return pcDialog(st);
   if(inApp()) return appBlock();
   st = st || S.st || await api('/api/status');
   const d = diskId ? S.disks.find(x => x.id === diskId) : S.disks.find(x => x.kind === 'intern' && x.name === localStorage.getItem('macname'));
@@ -3902,6 +3912,7 @@ async function macFolderPicked(f){
 }
 async function addMacFolder(diskId){
   if(inMacApp()) return appPost({cmd: 'macFolder'});      // Finder-venster van de app, zie macFolderPicked
+  if(IS_WINAPP) return appPost({cmd: 'pcFolder'});
   if(inApp()) return appBlock();
   const d = S.disks.find(x => x.id === diskId);
   const live = !!window.showDirectoryPicker;
@@ -3922,7 +3933,7 @@ function removeMacFolder(diskId, i){
   const fl = macFolders(d).slice(), f = fl[i];
   modal(`<h2>${esc(f.label || f.name)} weghalen?</h2><p>Ben je zeker? Deze map wordt bij de volgende indexering van ${esc(d.name)} niet meer meegenomen. Er wordt niets gewist op je ${PC}.</p>
     <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="rmGo">Weghalen</button></div>`);
-  $('#rmGo').onclick = async () => { fl.splice(i, 1); await saveDisk(d.id, {folders: fl}); closeModal(); };
+  $('#rmGo').onclick = async () => { if(IS_WINAPP && isOwn(d)){ closeModal(); return appPost({cmd: 'pcFolder', name: f.name}); } fl.splice(i, 1); await saveDisk(d.id, {folders: fl}); closeModal(); };
 }
 
 // ---------------------------------------------------------------- toetsenbord (pijltjes)
@@ -4792,6 +4803,7 @@ function winMenus(){
       ['Instellingen…', () => obEdit()],
       ['Welkomstscherm opnieuw tonen', () => { closeModal(); obShow('new'); }, {off: busy}],
       ['Logboek tonen', () => appPost({cmd: 'log'})], null,
+      ['Tonen in Kopiëren naar van Verkenner', () => appPost({cmd: 'explorer'}), {on: p.sendto}],
       ['Starten bij het aanmelden', () => appPost({cmd: 'autostart'}), {on: p.autostart}],
       ['Bereikbaar voor andere toestellen', () => appPost({cmd: 'share'}), {on: p.share, off: busy}], null,
       ['Sluiten en doorwerken op de achtergrond', () => appPost({cmd: 'hide'})],
@@ -4841,23 +4853,28 @@ if(IS_WINAPP){
 // ---------------------------------------------------------------- sturen naar en ontvangen van andere toestellen (Mac- en Windows-app)
 // Eigen venster, los van modal(): een verzoek dat binnenkomt mag een lopende inlezing niet wegduwen.
 const THIS_PC = IS_WINAPP ? 'deze pc' : 'deze Mac';
-let sendShut = true, sendDrawn = '', sendSeen = null;
+let sendShut = true, sendDrawn = '', sendSeen = null, sendRun = '', sendOkT = 0;
 const sendCount = n => `${num(n)} ${n === 1 ? 'bestand' : 'bestanden'}`;
 const folderName = p => p.split(/[\\/]/).filter(Boolean).pop() || p;       // D:\Project > Project, D:\ > D:
 window.sendShow = () => { sendShut = false; if(window.__scSend) winSend(window.__scSend); };     // de app opent het venster zelf (bestanden uit Finder of Verkenner)
 function sendOpen(){ sendShut = false; appPost({cmd: 'sendOpen'}); }
 function sendClose(){ sendShut = true; $('#sendBg').classList.remove('show'); sendDrawn = ''; appPost({cmd: 'sendClose'}); if(window.__scSend) winSend(window.__scSend); }
+function sendItems(d, items){ sendShut = false; appPost({cmd: 'sendItems', disk: isOwn(d) ? '@pc' : d.uuid, paths: items.map(e => e.path)}); }
 function sendBar(done, total){ return `<div class="bigprog"><i style="width:${total ? Math.floor(done / total * 100) : 0}%"></i></div>`; }
 function winSend(s){
   window.__scSend = s;
-  // binnenkomend verzoek of iets dat klaar is: het venster komt vanzelf
+  // Een verzoek of iets dat misging: het venster komt vanzelf. Loopt het, dan klapt het één keer weg, en is alles gelukt, dan zegt de regel onderaan dat.
   const news = s.ask ? 'a' + s.ask.id : s.incoming ? 'i' : s.result ? 'r' + JSON.stringify(s.result) : null;
-  if(news && news !== sendSeen) sendShut = false;
-  sendSeen = news;
+  const run = s.ask ? 'a' : s.job ? (s.job.waiting ? 'w' : 'o') : s.incoming ? 'i' : '', good = !s.ask && !s.job && !s.incoming && sendGood(s.result);
+  const fold = run !== sendRun && (run === 'o' || run === 'i') || good && news !== sendSeen;
+  if(good && news !== sendSeen){ clearTimeout(sendOkT); sendOkT = setTimeout(sendOkGone, 60000); }
+  if(news && news !== sendSeen && news !== 'i') sendShut = false;
+  sendSeen = news; sendRun = run;
+  if(fold){ sendShut = true; sendDrawn = ''; if(s.open) appPost({cmd: 'sendClose'}); }
   $('#sendBg').classList.toggle('show', !sendShut);
   // het rondje staat bij de schijf; geminimaliseerd ook onderaan, met tekst. Een klik haalt het venster terug
   const c = sendCopy();
-  $('#ftSend').innerHTML = sendShut && c ? copyRing(c) + `<button data-copy="send">${esc(c.tip)}</button>` : '';
+  putHtml($('#ftSend'), sendShut && c ? copyRing(c) + `<button data-copy="send">${esc(c.tip)}</button>` : good && sendOkT ? sendOkLine(s.result) : '');
   copyState();
   if(sendShut) return;
   const r = s.result, box = $('#sendBox'), addr = $('#sdAddr') && $('#sdAddr').value, typing = document.activeElement && document.activeElement.id === 'sdAddr';
@@ -4876,8 +4893,8 @@ function winSend(s){
   } else if(s.job || s.incoming){
     const j = s.job || s.incoming, out = !!s.job;
     h = `<h2>${out ? 'Sturen naar' : 'Ontvangen van'} ${esc(j.who)}</h2>
-      ${out && j.waiting ? `<p>Wachten tot ${esc(j.who)} de bestanden aanneemt…</p>` : `${sendBar(j.done, j.total)}<p>${fmtBytes(j.done)} van ${fmtBytes(j.total)}${out ? '' : ` · ${num(j.count)} van ${num(j.of)} klaar`}</p>
-      <p style="color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.name || '') || '&nbsp;'}</p>`}
+      ${out && j.waiting ? `<p>Wachten tot ${esc(j.who)} de bestanden aanneemt…</p><p style="color:var(--dim);font-size:12px">Je mag intussen verder werken.</p>` : `${sendBar(j.done, j.total)}<p>${fmtBytes(j.done)} van ${fmtBytes(j.total)}${out ? '' : ` · ${num(j.count)} van ${num(j.of)} klaar`}</p>
+      <p style="color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.name || '') || '&nbsp;'}</p><p style="color:var(--dim);font-size:12px">Je mag verder werken, dit loopt door op de achtergrond.</p>`}
       <div class="actions"><button class="btn" id="sdStop">Stoppen</button><button class="btn primary" id="sdHide">Minimaliseren</button></div>`;
     on = {sdStop: () => appPost({cmd: out ? 'sendStop' : 'recvStop'}), sdHide: sendClose};
   } else if(r && r.received != null){
@@ -4920,6 +4937,17 @@ function winSend(s){
   box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => appPost({cmd: 'recvSet', mode: b.dataset.mode}));
   if($('#sdAddr')){ $('#sdAddr').value = addr || ''; if(typing) $('#sdAddr').focus(); $('#sdAddr').onkeydown = e => { if(e.key === 'Enter') $('#sdFind').click(); }; }
 }
+// Alles aangekomen: een groene regel onderaan. Ze blijft een minuut, en langer zolang je niet naar Free Space kijkt.
+const sendGood = r => !!r && !r.error && (r.received != null ? r.received > 0 && !r.missing : r.sent > 0 && !r.failedCount);
+function sendOkLine(r){
+  const got = r.received != null, text = got ? `${sendCount(r.received)} ontvangen van ${r.who}, gecontroleerd` : `${sendCount(r.sent)} aangekomen bij ${r.who}${r.checked ? ', gecontroleerd' : ''}`;
+  return `<span class="sendok" title="${esc(text + (got && r.dest ? ', in ' + r.dest : ''))}">${esc(text)}</span>${got ? '<button data-okdir>Map tonen</button>' : ''}`;
+}
+function sendOkGone(){
+  sendOkT = document.hasFocus() ? 0 : setTimeout(sendOkGone, 10000);
+  if(!sendOkT && window.__scSend) winSend(window.__scSend);
+}
+document.addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-okdir]')) appPost({cmd: 'recvFolder'}); });
 function seenAt(t){
   const d = new Date(t * 1000), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((day(new Date()) - day(d)) / 864e5);
   const at = d.toLocaleTimeString('nl-BE', {hour: '2-digit', minute: '2-digit'});
@@ -4956,9 +4984,9 @@ if(IS_WINAPP){
     }
     items = items.filter(e => e.path !== '/');
     if(!items.length || !d) return;
-    const on = diskOn(d);
+    const on = diskOn(d) || isOwn(d);
     box.innerHTML = `${items.length === 1 ? `<button disabled><span>${esc(items[0].name || items[0].path)}</span></button>` : ''}<button data-go ${on ? '' : 'disabled'}><span>Stuur ${items.length > 1 ? num(items.length) + ' items ' : ''}naar…</span></button>${on ? '' : `<button disabled><span>Sluit eerst ${esc(d.name)} aan</span></button>`}`;
-    box.querySelector('[data-go]').onclick = () => { shut(); sendShut = false; appPost({cmd: 'sendItems', disk: d.uuid, paths: items.map(e => e.path)}); };
+    box.querySelector('[data-go]').onclick = () => { shut(); sendItems(d, items); };
     box.style.display = 'block';
     box.style.left = Math.min(ev.clientX, innerWidth - box.offsetWidth - 6) + 'px';
     box.style.top = Math.min(ev.clientY, innerHeight - box.offsetHeight - 6) + 'px';
@@ -4994,7 +5022,7 @@ function winDiskDialog(st){
     <label class="switch" style="margin-top:14px"><input type="checkbox" id="wdThumb" ${localStorage.getItem('thumbs') === '0' ? '' : 'checked'}><span class="knob"></span>Daarna miniaturen maken, op de achtergrond</label>
     <p style="color:var(--dim);font-size:12px">Staat je schijf er niet bij? Schijven die alleen voor de Mac geformatteerd zijn (APFS of Mac OS Uitgebreid) kan Windows niet lezen. ExFAT werkt op allebei.</p>
     <div id="ierr" style="color:var(--warn);margin-top:10px"></div>
-    <div class="actions"><button class="btn" id="imac" style="margin-right:auto">Deze pc indexeren…</button><button class="btn" id="wdAgain">Vernieuwen</button><button class="btn" onclick="closeModal()">Annuleren</button></div>`);
+    <div class="actions"><button class="btn" id="imac" style="margin-right:auto">Deze pc inlezen…</button><button class="btn" id="wdAgain">Vernieuwen</button><button class="btn" onclick="closeModal()">Annuleren</button></div>`);
   $('#wdThumb').onchange = e => localStorage.setItem('thumbs', e.target.checked ? '1' : '0');
   $('#imac').onclick = () => startMacIndex(null, st);
   $('#wdAgain').onclick = () => { $('#wdList').innerHTML = '<div style="color:var(--muted)">Zoeken…</div>'; appPost({cmd: 'diskList'}); };
@@ -5048,11 +5076,57 @@ function winScanStart(v, user, more){
   appPost({cmd: 'diskIndex', disk: v.id, user, thumbs: localStorage.getItem('thumbs') !== '0', ...more});
 }
 function winScan(p){ if(!S.cancel) setProgress(p.main, p.sub, p.pct); }
+// Deze pc zelf: altijd live te zien. Inlezen alleen als de catalogus dat toelaat, en in een team alleen als je erop klikt
+const pcAllowed = () => { const p = window.__scPrefs || {catalogs: []}, c = p.catalogs.find(x => x.id === p.selected); return !!c && (!c.url || !!(S.team && S.team.share_macs)); };
+const pcShared = () => { const p = window.__scPrefs || {catalogs: []}, c = p.catalogs.find(x => x.id === p.selected); return !!(c && c.url); };
+function winPc(p){
+  window.__scPc = p;
+  loadDisks().then(async () => {
+    if(!isOwn(S.disk)) return;
+    if(S.disk.live && S.view === 'browse' && S.columns.length) await refreshColsKeep();
+    if(!S.columns.some(c => c.sel)) diskInspector(S.disk);
+  });
+}
+function winPcError(t){ alertModal(t); }
+function winLiveList(r){ liveListDone(r.req, r.items); }
+function pcInspector(d){
+  const fl = macFolders(d);
+  $('#insp').innerHTML = `<div class="thumb">${big(ICONS.mac || ICONS.folder, 44)}</div><h3>${esc(d.name)}</h3><span class="badge">Deze pc · live</span>
+    <p style="color:var(--muted);font-size:13px;line-height:1.5;margin-top:12px">Je eigen mappen, rechtstreeks van deze pc. Niemand anders ziet ze en ze komen niet in de zoekresultaten. Met de rechtermuisknop kan je ze versturen.</p>
+    <div class="sect">Mappen</div>
+    ${fl.map((f, i) => `<div class="pres"><div class="t"><b>${esc(f.name)}</b></div><button class="btn" onclick="removeMacFolder(${d.id},${i})" title="Niet meer tonen">Weghalen</button></div>`).join('')}
+    <button class="btn wide" onclick="addMacFolder(${d.id})">Map toevoegen…</button>
+    ${pcAllowed() ? '<button class="btn wide primary" onclick="startMacIndex()">Deze pc inlezen…</button>' : '<p style="color:var(--dim);font-size:12px;margin-top:10px">Inlezen kan als "Computers inlezen en overal tonen" aan staat in de instellingen van deze catalogus.</p>'}`;
+}
+async function pcDialog(st){
+  if(!pcAllowed()) return alertModal('In deze catalogus worden computers niet ingelezen. Je ziet deze pc wel live, links onder Intern.');
+  st = st || S.st || await api('/api/status');
+  const last = localStorage.getItem('user') || '', fl = window.__scPc.folders;
+  modal(`<h2>Deze pc inlezen</h2>
+    <p>Free Space leest alleen namen, mappen, groottes en datums. Er verandert niets op je pc en er wordt niets uit OneDrive gedownload.</p>
+    ${pcShared() ? '<div class="warnbox">Iedereen met toegang tot deze catalogus kan daarna de namen van deze mappen en bestanden zien en doorzoeken, ook op andere toestellen. De bestanden zelf blijven op deze pc.</div>' : ''}
+    <label>Wie ben je?</label>
+    <select id="iuser"><option value="">Kies je naam…</option>${userList(st).map(u => `<option ${u === last ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
+    <label>Mappen</label>
+    <div class="list" style="max-height:200px">${fl.map(f => `<div>${esc(f.name)}</div>`).join('') || '<div>Geen</div>'}</div>
+    <p style="color:var(--dim);font-size:12px">Een map toevoegen of weghalen doe je bij ${esc(window.__scPc.name)}, links onder Intern.</p>
+    <div id="ierr" style="color:var(--warn);margin-top:10px"></div>
+    <div class="actions"><button class="btn" onclick="closeModal()">Annuleren</button><button class="btn primary" id="pcGo">Inlezen</button></div>`);
+  $('#pcGo').onclick = () => {
+    const user = $('#iuser').value;
+    if(!user) return $('#ierr').textContent = 'Kies eerst je naam.';
+    localStorage.setItem('user', user);
+    progressModal('Deze pc inlezen');
+    const stop = $('#pcancel').onclick;
+    $('#pcancel').onclick = () => { stop(); appPost({cmd: 'diskStop'}); };
+    appPost({cmd: 'pcIndex', user});
+  };
+}
 async function winScanDone(o){
   S.jobRunning = false; S.makeThumbs = false;
   if(o.cancelled) return modal('<h2>Geannuleerd</h2><p>Er is niets gewijzigd in de catalogus.</p><div class="actions"><button class="btn" onclick="closeModal()">Sluiten</button></div>');
   if(o.error) return alertModal(o.error);
-  await finishIndex(o.result, Date.now() - o.secs * 1000, 'Werp de schijf uit in Verkenner voor je ze loskoppelt.');
+  await finishIndex(o.result, Date.now() - o.secs * 1000, o.pc ? '' : 'Werp de schijf uit voor je ze loskoppelt.');
   if(o.thumbs) $('#modal .actions').insertAdjacentHTML('beforebegin', '<p style="color:var(--dim)">De miniaturen worden nu op de achtergrond gemaakt. Je ziet het procent bij de schijf, klik erop om te stoppen.</p>');
   if(o.unreadCount) $('#modal .actions').insertAdjacentHTML('beforebegin', `<div class="warnbox">${o.unreadCount} ${o.unreadCount === 1 ? 'map was' : 'mappen waren'} niet te lezen: ${esc(o.unread.slice(0, 3).join(', '))}${o.unreadCount > 3 ? '…' : ''}</div>`);
 }
