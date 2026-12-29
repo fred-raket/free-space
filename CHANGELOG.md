@@ -40,6 +40,8 @@
   - Op het andere toestel volstaat het dat Free Space draait, ook zonder venster. Je kan ook kiezen voor alleen met een open venster, of nooit. Luisteren kost geen merkbare batterij: het slaapt tot er iets binnenkomt.
   - Op de Mac krijg je een melding met Aannemen en Weigeren, het venster springt niet meer op.
   - Sturen vanuit Finder: rechtermuisknop op bestanden of mappen, "Stuur met Free Space…" (soms onder Voorzieningen).
+  - Je hoeft niet te wachten: zodra het andere toestel aanneemt, verkleint het venster naar een melding onderaan met de voortgang. Alleen als er iets misgaat, komt het terug.
+  - Stuurt iemand iets uit een project dat jij ook hebt op een aangesloten schijf, dan staat bij de vraag een extra knop met de juiste map (muziek bij de muziek, een logo bij Assets). Downloads blijft vooraf gekozen, en bij twijfel zie je niets extra.
   - Eigen meldingen op de Mac, rechtsboven. Vroeger zag je er geen: macOS toont meldingen alleen voor apps met een handtekening van Apple.
   - Nieuwe stap in het welkomstscherm: toegang tot je netwerk, met uitleg voor macOS het vraagt.
   - Blokkeert macOS het netwerk (kan na een update), dan zegt Free Space dat, met een knop naar de juiste instelling. Even, en hoogstens één keer per week; in "Stuur naar…" staat het zolang het nodig is.

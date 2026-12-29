@@ -16,6 +16,7 @@ import shutil
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 
 import catalog
@@ -75,9 +76,75 @@ def _volume(path):
     return p[2] if len(p) > 2 and p[1] == "Volumes" else ""
 
 
+# ---------------------------------------------------------------- bij welk project hoort het
+MUSIC = ("music", "muziek", "audio", "sound", "geluid", "sfx")
+
+
+def _same(name):
+    return unicodedata.normalize("NFC", name).casefold()     # Mac en Windows schrijven een accent niet altijd gelijk
+
+
+def project_of(paths, known):
+    """Uit welk project komt alles wat je stuurt? {name, folder}, of None als dat niet duidelijk is.
+    known(namen) = de projecten in de catalogus met zo'n naam. Staat het er nog niet in: een map die met een echte datum begint."""
+    up = []
+    for p in paths:
+        d, chain = os.path.dirname(os.path.abspath(p)), []
+        while os.path.basename(d):
+            chain.insert(0, d)
+            d = os.path.dirname(d)
+        up.append(chain)
+    if not up:
+        return None
+    names = {_same(p["name"]) for p in known(sorted({os.path.basename(d) for c in up for d in c}))}
+    found = set()
+    for c in up:
+        # de buitenste map telt, zoals in de catalogus
+        top = next((d for d in c if _same(os.path.basename(d)) in names or catalog.project_date(os.path.basename(d))), None)
+        if not top:
+            return None
+        found.add((top, os.path.relpath(c[-1], top).replace(os.sep, "/")))
+    if len({t for t, _ in found}) != 1:
+        return None
+    folders = {f for _, f in found}
+    folder = folders.pop() if len(folders) == 1 else ""
+    return {"name": os.path.basename(top), "folder": "" if folder == "." else folder}
+
+
+def _folders(path):
+    """Echte mappen, geen koppelingen: we blijven zo altijd binnen het project."""
+    try:
+        with os.scandir(path) as it:
+            return [e.name for e in it if e.is_dir(follow_symlinks=False) and not e.name.startswith(".")]
+    except OSError:
+        return []
+
+
+def folder_in(project, folder, files):
+    """De map in dit project waar het hoort: dezelfde als bij de verzender, anders volgens de soort. None = niet duidelijk.
+    We kiezen alleen uit mappen die er staan; de tekst van de verzender wordt nooit een pad."""
+    at = []
+    for part in [p for p in folder.split("/") if p]:
+        same = [n for n in _folders(os.path.join(project, *at)) if _same(n) == _same(part)]
+        if len(same) != 1:
+            break
+        at += same
+    if at:
+        return "/".join(at)
+    kinds = {os.path.splitext(f)[1][1:].lower() for f in files}
+    if not kinds or kinds & catalog.VIDEO_EXT:          # beeld van een camera: alleen als het bij de verzender in dezelfde map stond
+        return None
+    words = MUSIC if kinds <= catalog.AUDIO_EXT else ("asset",)
+    fit = [n for n in _folders(project) if any(w in _same(n) for w in words)]
+    # stuurt iemand de map Assets zelf, dan zou ze in Assets terechtkomen: niets voorstellen
+    return fit[0] if len(fit) == 1 and not any(_same(f.split("/")[0]) == _same(fit[0]) for f in files if "/" in f) else None
+
+
 class Sharing:
     """push(stand) gaat naar de pagina, front() vraagt aandacht voor een verzoek (state()["ask"]), notify(tekst) is een melding van het systeem."""
-    def __init__(self, folder, alias, push, front, notify, mode="always", window=False, dest=None, multicast_port=send.PORT, custom=None, pick=False):
+    def __init__(self, folder, alias, push, front, notify, mode="always", window=False, dest=None, multicast_port=send.PORT, custom=None, pick=False, projects=None):
+        # projects(namen) = [{name, path, disk}]: projecten met die naam op een schijf die nu aan dit toestel hangt. None = niet mogelijk
+        self.projects, self.use_project = projects, False
         self.folder, self.alias, self._push, self.front, self.notify = folder, alias, push, front, notify
         self.mode, self.shown, self.dest, self.multicast_port = mode if mode in MODES else "always", window, dest or downloads(), multicast_port
         # waar het komt: elke keer eerst Downloads, of de eigen map (de laatst gekozen). pick = het programma kan een map laten kiezen
@@ -225,7 +292,7 @@ class Sharing:
                 "peers": [{k: p[k] for k in ("id", "alias", "model", "ip", "freeSpace")} for p in here],
                 "away": self._away(here) if node and self.opened else [],
                 "job": {k: v for k, v in job.items() if k != "stop"} if job else None,
-                "incoming": self.incoming, "result": self.result, "pick": self.pick, "custom": self.custom, "useCustom": self.use_custom,
+                "incoming": self.incoming, "result": self.result, "pick": self.pick, "custom": self.custom, "useCustom": self.use_custom, "useProject": self.use_project,
                 "ask": {k: v for k, v in self.asking.items() if k not in ("event", "yes")} if self.asking else None}
 
     def push(self):
@@ -326,7 +393,7 @@ class Sharing:
                 job.update(done=done, total=total, name=name, waiting=False)
                 self.push()
         try:
-            r = node.send(peer, paths, progress, job["stop"].is_set)
+            r = node.send(peer, paths, progress, job["stop"].is_set, project=self._quick(lambda: project_of(paths, self._known_projects)) if peer["freeSpace"] else None)
             result = {"who": peer["alias"], "sent": r["sent"], "checked": r["checked"], "failed": [list(x) for x in r["failed"][:20]], "failedCount": len(r["failed"]),
                       "secs": time.time() - (t0[0] or time.time())}
         except (OSError, send.SendError, http.client.HTTPException, ValueError) as e:
@@ -354,21 +421,54 @@ class Sharing:
                 self.push()
 
     # -------------------------------------------------------- ontvangen
+    def _known_projects(self, names):
+        return self.projects(names) if self.projects and names else []
+
+    @staticmethod
+    def _quick(work, seconds=2):
+        """Een schijf die slaapt of een catalogus die niet antwoordt, mag het sturen niet ophouden: dan maar geen voorstel."""
+        got = []
+
+        def run():
+            try:
+                got.append(work())
+            except Exception as e:
+                print(f"Sturen: project niet opgezocht: {type(e).__name__}: {e}")
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        t.join(seconds)
+        return got[0] if got else None
+
+    def _suggest(self, r):
+        """Waar het in het project hoort, alleen als er geen twijfel is: één project met die naam, en één map die past."""
+        hint = r.get("project")
+        if not hint:
+            return None
+        there = [p for p in self._known_projects([hint["name"]]) if _same(p["name"]) == _same(hint["name"]) and os.path.isdir(p["path"])]
+        if len(there) != 1:
+            return None
+        p = there[0]
+        sub = folder_in(p["path"], hint["folder"], [f["name"] for f in r["files"]])
+        return {"name": p["name"], "folder": sub, "disk": p["disk"], "path": os.path.join(p["path"], *sub.split("/"))} if sub else None
+
     def _ask(self, r):
         """Loopt in de draad van het verzoek. Geeft de map terug, of None om te weigeren."""
         if not self.receive or time.time() - self.refused.get(r["ip"], 0) < 30:
             return None
+        fits = self._quick(lambda: self._suggest(r))
         a = self.asking = {"id": uuid.uuid4().hex, "who": r["alias"], "model": r["model"], "ip": r["ip"], "count": len(r["files"]), "total": r["total"],
-                           "names": [f["name"] for f in r["files"][:5]], "note": "", "event": threading.Event(), "yes": False}
-        self.result, self.use_custom = None, False
+                           "names": [f["name"] for f in r["files"][:5]], "note": "", "project": fits, "event": threading.Event(), "yes": False}
+        self.result, self.use_custom, self.use_project = None, False, False
         self.push()
         self.front()
         answered = a["event"].wait(ANSWER)
         yes = a["yes"] and self.receive
+        dest = self.last_dest = self.place()
         self.asking = None
         print(f"Ontvangen: {r['alias']} ({r['ip']}), {len(r['files'])} bestanden, {'aangenomen' if yes else 'geweigerd'}")
-        dest = self.last_dest = self.place()
         if yes:
+            if self.use_project:
+                self._sweep(dest)
             self.incoming = {"who": r["alias"], "done": 0, "total": r["total"], "count": 0, "of": len(r["files"]), "vol": _volume(dest), "at": time.time()}
             self.wake.set()
         else:
@@ -379,13 +479,17 @@ class Sharing:
         return dest if yes else None
 
     def place(self):
+        a = self.asking
+        if self.use_project and a and a["project"]:
+            return a["project"]["path"]
         return self.custom if self.use_custom and self.custom else self.dest
 
-    def choose(self, custom, path=None):
-        """Downloads of de eigen map. path = een nieuwe eigen map, door het programma laten kiezen (nooit door de pagina)."""
+    def choose(self, custom, path=None, project=False):
+        """Downloads, de map in het project of de eigen map. path = een nieuwe eigen map, door het programma laten kiezen (nooit door de pagina)."""
         if path:
             self.custom = path
         self.use_custom = bool(custom and self.custom)
+        self.use_project = bool(project and not custom and self.asking and self.asking["project"])
         if self.asking:
             self.asking["note"] = ""
         self.push()
@@ -446,9 +550,19 @@ def main():
                 out.flush()
         except (OSError, ValueError):
             os._exit(0)
+    wait, answers = threading.Condition(), {}
+
+    def projects(names):
+        """De app kent de catalogus en de schijven: daar vragen, het antwoord komt op stdin."""
+        n = uuid.uuid4().hex
+        say(projects={"id": n, "names": names})
+        with wait:
+            wait.wait_for(lambda: n in answers, 5)
+            return answers.pop(n, [])
     s = Sharing(first["folder"], first["name"], lambda state: say(state=state), lambda: say(front=True), lambda text: say(notify=text),
                 mode=first.get("mode"), window=first.get("window") is True, dest=first.get("dest"), multicast_port=first.get("port") or send.PORT,
-                custom=first.get("custom"), pick=first.get("pick") is True)
+                custom=first.get("custom"), pick=first.get("pick") is True,
+                projects=projects if first.get("projects") is True else None)
 
     def do(m):
         cmd = m.get("cmd")
@@ -480,7 +594,11 @@ def main():
             elif cmd == "recvAnswer":
                 s.answer(m.get("id"), m.get("yes") is True)
             elif cmd == "recvPlace":                    # path komt van het programma, na kiezen
-                s.choose(m.get("custom") is True, m.get("path"))
+                s.choose(m.get("custom") is True, m.get("path"), m.get("project") is True)
+            elif cmd == "projects":
+                with wait:
+                    answers[m["id"]] = [p for p in m["places"] if os.path.isabs(p["path"])]
+                    wait.notify_all()
             elif cmd == "recvStop":
                 s.stop_incoming()
         except Exception as e:                          # één opdracht die misgaat, mag de rest niet stilleggen

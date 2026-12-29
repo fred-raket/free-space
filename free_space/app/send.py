@@ -480,9 +480,10 @@ class Node:
         finally:
             c.close()
 
-    def send(self, peer, paths, progress=None, cancelled=lambda: False, wait=180):
+    def send(self, peer, paths, progress=None, cancelled=lambda: False, wait=180, project=None):
         """Stuurt bestanden en mappen. Geeft {sent, failed: [(naam, reden)], checked} terug.
-        checked = elk bestand is bij de ontvanger van de schijf teruggelezen en gelijk."""
+        checked = elk bestand is bij de ontvanger van de schijf teruggelezen en gelijk.
+        project = {name, folder}: uit welk project het komt, alleen voor een andere Free Space."""
         items = collect(paths)
         if not items:
             raise SendError("Er is niets om te sturen")
@@ -495,7 +496,10 @@ class Node:
                     raise SendError("Gestopt")
                 f["sha256"] = disk_hash(p)
             files[str(i)], by[str(i)] = f, (p, n, size)
-        code, r = self._call(peer, "prepare-upload", {"info": self.info(), "files": files}, timeout=wait)
+        body = {"info": self.info(), "files": files}
+        if project and peer.get("freeSpace"):
+            body["freeSpaceProject"] = project
+        code, r = self._call(peer, "prepare-upload", body, timeout=wait)
         if code == 204:
             return {"sent": 0, "failed": [], "checked": False}
         if code != 200:
@@ -616,7 +620,7 @@ class Node:
                 return 409, None
             total = sum(f["size"] for f in todo.values())
             dest = self.ask and self.ask({"alias": str(info.get("alias") or "Onbekend")[:80], "model": str(info.get("deviceModel") or "")[:40], "ip": ip,
-                                          "files": [{"name": "/".join(f["parts"]), "size": f["size"]} for f in todo.values()], "total": total})
+                                          "files": [{"name": "/".join(f["parts"]), "size": f["size"]} for f in todo.values()], "total": total, "project": _project(body.get("freeSpaceProject"))})
             if not dest:
                 return 403, None
             if shutil.disk_usage(dest).free < total + (200 << 20):
@@ -625,6 +629,13 @@ class Node:
         finally:
             self._busy.release()
         return 200, {"sessionId": self._session.id, "files": {k: f["token"] for k, f in todo.items()}}
+
+
+def _project(d):
+    """Projectnaam en map van de verzender. Alleen om mee te zoeken, nooit om een pad van te maken."""
+    if not isinstance(d, dict) or not isinstance(d.get("name"), str) or not isinstance(d.get("folder"), str) or not 0 < len(d["name"]) <= 255:
+        return None
+    return {"name": d["name"], "folder": d["folder"][:1000]}
 
 
 def _when(meta):

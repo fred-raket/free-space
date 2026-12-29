@@ -85,6 +85,19 @@ Daarna Delen. Dat vraagt een pakket-identiteit: een klein MSIX-pakket naast het 
 4. Eerst alleen op Freds laptop uitproberen of het werkt met onze Python-app. Een eigen testcertificaat vertrouwen verandert de beveiliging van de laptop: eerst aan Fred vragen, en het daarna weer verwijderen. Nooit gebruikers een eigen certificaat laten vertrouwen.
 5. Voor gebruikers zijn er twee gratis wegen om te bekijken: SignPath Foundation (tekent open source, zij staan dan als uitgever vermeld) of de Microsoft Store (tekent zelf, account voor een persoon is gratis). Dat beslist Fred.
 
+## Ook nakijken op Windows: vanzelf verkleinen (29 december 2026)
+
+Zodra het andere toestel aanneemt, verkleint het stuurvenster naar een melding onderaan met de voortgang (`#sendpill` in de pagina, gedeeld met de Mac). Nakijken bij sturen en ontvangen: verkleinen, klik haalt het venster terug, het kruisje laat alleen de regel onderaan over, klaar wordt kort gemeld, een fout of weigering toont het venster weer. De melding van Windows komt niet als je al naar Free Space kijkt.
+
+## Nog te doen op Windows: voorstel om iets in een project te zetten (29 december 2026)
+
+Stuurt iemand iets uit een project dat ook op een aangesloten schijf van deze pc staat, dan toont de vraag om aan te nemen een extra knop met die map. `sharing.py` en de pagina doen het werk, `launcher.py` moet nog twee dingen aanleveren:
+
+1. In `make_sharing`: `projects=` een functie die een lijst namen krijgt en `[{"name", "path", "disk"}]` teruggeeft. Uit `api/project_places` van de gekozen catalogus, namen vergelijken met `sharing._same`, de schijf zoeken zoals in `send_items` (`disks.remembered` met de uuid uit `catalog_disks`, want `project_places` geeft alleen de naam van de schijf), en het pad via `disks.inside`. Alleen schijven die nu aangesloten zijn. Een fout of trage schijf mag: `_quick` wacht hoogstens 2 seconden.
+2. In `share_command` bij `recvPlace`: ook `project=m.get("project") is True` doorgeven aan `s.choose`.
+
+Testen: muziek uit `03_MUSIC` naar een project met dezelfde naam, een los bestand (geen extra knop), hetzelfde project op twee schijven (geen extra knop).
+
 Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets stuk is:
 
 1. `python3 windows/stuurtest.py zelftest` moet `ALLES OK` geven (`send.py` is op Windows gewijzigd, ook voor de Mac).
