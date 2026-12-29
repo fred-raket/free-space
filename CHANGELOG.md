@@ -37,7 +37,13 @@
 - **Stuur naar… op Windows en in de Mac-app.** Bestanden en mappen rechtstreeks naar een ander toestel op hetzelfde netwerk sturen: een andere Free Space, of een Mac, pc of telefoon met de gratis app LocalSend. Versleuteld, niet via internet. Tussen twee Free Spaces wordt elk bestand bij de ontvanger teruggelezen en vergeleken.
   - Ook met de rechtermuisknop op een bestand, map of selectie in de catalogus, en in de zoekresultaten. De schijf moet aangesloten zijn.
   - Bij elke ontvangst kies je waar het komt: Downloads (staat altijd klaar) of zelf een map kiezen. Het keuzevenster opent in de map van de vorige keer.
-  - Op het andere toestel volstaat het dat Free Space open staat. Sluit je het venster, dan ben je niet meer zichtbaar. Je kan ook kiezen voor altijd of nooit.
+  - Op het andere toestel volstaat het dat Free Space draait, ook zonder venster. Je kan ook kiezen voor alleen met een open venster, of nooit. Luisteren kost geen merkbare batterij: het slaapt tot er iets binnenkomt.
+  - Op de Mac krijg je een melding met Aannemen en Weigeren, het venster springt niet meer op.
+  - Sturen vanuit Finder: rechtermuisknop op bestanden of mappen, "Stuur met Free Space…" (soms onder Voorzieningen).
+  - Eigen meldingen op de Mac, rechtsboven. Vroeger zag je er geen: macOS toont meldingen alleen voor apps met een handtekening van Apple.
+  - Nieuwe stap in het welkomstscherm: toegang tot je netwerk, met uitleg voor macOS het vraagt.
+  - Blokkeert macOS het netwerk (kan na een update), dan zegt Free Space dat, met een knop naar de juiste instelling. Even, en hoogstens één keer per week; in "Stuur naar…" staat het zolang het nodig is.
+  - In de lijst staat ook wie je de laatste 30 dagen zag en nu niet bereikbaar is, met wanneer.
   - Free Space vraagt bij elk verzoek of je het aanneemt. Er wordt nooit iets overschreven.
   - Tijdens het sturen of ontvangen kan je het venster minimaliseren: een rondje toont de voortgang bij de schijf en onderaan, zoals bij gewoon kopiëren. Je krijgt een melding als het klaar is.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.

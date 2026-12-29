@@ -272,6 +272,9 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         probeTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.probe() }
     }
 
+    /// macOS laat het netwerk weer toe: niet wachten op de volgende minuut.
+    func netBack() { probe() }
+
     private func probe() {
         guard let c = CatalogStore.shared.selected, let base = c.baseURL else { return }
         var req = URLRequest(url: base.appendingPathComponent("api/status"))
@@ -381,7 +384,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         case .none, .connecting: s = "\(c.name) · verbinden…"
         case .online: s = c.isLocalOnly ? "\(c.name) · alleen op deze Mac" : "\(c.name) · verbonden met Home Assistant\(extra)"
         case .local:
-            let net = haUp == true ? "verbonden met Home Assistant" : haUp == false ? "Home Assistant niet bereikbaar" : "verbinding nakijken…"
+            let net = haUp == true ? "verbonden met Home Assistant" : haUp == false ? (NetAccess.shared.state == "denied" ? "netwerk geblokkeerd door macOS" : "Home Assistant niet bereikbaar") : "verbinding nakijken…"
             s = "\(c.name) · op deze Mac · \(net)\(wait)\(pending == 0 ? extra : "")"
         case .unreachable: s = "\(c.name) · niet bereikbaar"
         }
@@ -494,13 +497,13 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         }
         lastThumbs = js(ThumbJobs.shared.pageState())
         var prefs: [String: Any] = ["first": !Prefs.welcomed, "user": Prefs.userName ?? "", "mac": Prefs.macShownName, "macLive": true,
-                                    "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard, "mhlAlways": Prefs.mhlAlways,
+                                    "autoIndex": Prefs.autoIndex, "autoCard": Prefs.autoCard, "mhlAlways": Prefs.mhlAlways, "askNet": NetAccess.needed,
                                     "wrangle": Prefs.useWrangle && Wrangle.tool != nil && Wrangle.works]
         if let t = Prefs.pendingTeam { prefs["pendingTeam"] = t }
         if let j = pendingJoin { prefs["join"] = j }          // de pagina meldt obJoinSeen als ze het heeft
         let code = "window.__scApp = true; window.__scMounted = \(js(names)); window.__scMountedIds = \(js(ids)); window.__scVolumes = \(js(infos)); window.__scThumbs = \(lastThumbs); "
             + "window.__scDest = \(js(dests)); window.__scPrefs = \(js(prefs)); window.__scOthers = \(js(Jobs.shared.othersOnline)); if(window.__scApply) window.__scApply(); if(window.loadDisks) loadDisks(); "
-            + "if(window.obNative) obNative(); window.__scJob = \(Welcome.json(Jobs.shared.pageState())); if(window.jobState) jobState(); " + CopyProgressWindow.pageJS
+            + "if(window.obNative) obNative(); window.__scJob = \(Welcome.json(Jobs.shared.pageState())); if(window.jobState) jobState(); " + NetAccess.shared.pageJS + CopyProgressWindow.pageJS
         web.evaluateJavaScript(code, completionHandler: nil)
     }
 

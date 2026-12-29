@@ -21,6 +21,7 @@ import mmap
 import os
 import re
 import secrets
+import select
 import shutil
 import socket
 import ssl
@@ -305,7 +306,10 @@ class Node:
                 if not p:
                     raise
         self.port = self._srv.server_address[1]
+        self._srv.socket.setblocking(False)
         self._udp = None
+        self._known = None
+        self._poke, self._poked = socket.socketpair()   # om het luisteren te laten stoppen
 
     def info(self, **more):
         model = {"darwin": "Mac", "win32": "Windows"}.get(sys.platform, "Linux")
@@ -314,28 +318,29 @@ class Node:
                      "freeSpace": True}, **more)
 
     def start(self):
-        threading.Thread(target=self._srv.serve_forever, daemon=True).start()
         try:
             u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             if hasattr(socket, "SO_REUSEPORT"):
                 u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
             u.bind(("", self.multicast_port))
-            u.settimeout(1)
+            u.setblocking(False)
             self._udp = u
             self._join()
-            threading.Thread(target=self._listen, daemon=True).start()
         except OSError:
             self._udp = None                            # zonder: andere toestellen kunnen ons nog via hun adres vinden
+        self._thread = threading.Thread(target=self._listen, daemon=True)
+        self._thread.start()
         self.announce()
         return self
 
     def stop(self):
         self._stop.set()
-        self._srv.shutdown()
-        self._srv.server_close()
-        if self._udp:
-            self._udp.close()
+        self._poke.send(b"x")
+        self._thread.join(5)
+        for s in (self._srv, self._udp, self._poke, self._poked):
+            if s:
+                s.server_close() if s is self._srv else s.close()
 
     # -------------------------------------------------------- toestellen vinden
     @staticmethod
@@ -353,8 +358,16 @@ class Node:
                 pass
         return sorted(a for a in found if not a.startswith("127.")) or ["127.0.0.1"]
 
+    def refresh(self):
+        """Af en toe, als er niets te doen is: is het netwerk veranderd? Verstuurt anders niets. Wie zoekt, meldt zichzelf en krijgt antwoord."""
+        if self.addresses() != self._known:
+            self.announce()
+        elif self._udp:
+            self._join()
+
     def _join(self):
-        for a in self.addresses():
+        self._known = self.addresses()
+        for a in self._known:
             try:
                 self._udp.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, struct.pack("4s4s", socket.inet_aton(GROUP), socket.inet_aton(a)))
             except OSError:
@@ -375,11 +388,17 @@ class Node:
                 pass
 
     def _listen(self):
+        """Slaapt tot er echt iets binnenkomt, zonder klok: zo kost het geen batterij om altijd bereikbaar te zijn."""
         while not self._stop.is_set():
             try:
+                ready = select.select([s for s in (self._srv, self._udp, self._poked) if s], [], [])[0]
+                if self._srv in ready:
+                    self._srv._handle_request_noblock()     # elke verbinding krijgt haar eigen draad
+                if self._udp not in ready:
+                    continue
                 data, (ip, _) = self._udp.recvfrom(65535)
                 d = json.loads(data)
-            except socket.timeout:
+            except BlockingIOError:
                 continue
             except OSError:
                 if self._stop.is_set():

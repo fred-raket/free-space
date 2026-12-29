@@ -7,7 +7,7 @@ import AppKit
 /// "Stuur naar…": bestanden naar en van andere toestellen op het netwerk (Free Space of LocalSend).
 /// Het werk gebeurt in sharing.py en send.py, in een eigen proces dat pas start als het nodig is. We praten met één JSON
 /// per regel. Stopt de app, dan sluit stdin en stopt dat proces ook. De pagina kiest nooit zelf een pad.
-final class Share {
+final class Share: NSObject {
     static let shared = Share()
     private var process: Process?
     private var input: FileHandle?
@@ -20,9 +20,13 @@ final class Share {
     private var asked = false                   // de gebruiker koos zelf iets: dan ook een fout tonen
     private var broken = false                  // al eens vanzelf gestopt: niet bij elke klik opnieuw proberen
 
-    /// Venster open of dicht: standaard zijn we zichtbaar zolang het open staat. Klein in het Dock of verborgen is nog altijd open.
+    private var ask: [String: Any]?             // het verzoek dat op antwoord wacht
+    private var shownAsk: String?               // en waarvoor er een melding staat
+
+    /// Venster open of dicht, van belang bij "Als Free Space open is". Klein in het Dock of verborgen is nog altijd open.
     func windowChanged() {
-        guard let w = window?.window else { return }
+        // tijdens het welkomstscherm nog niet: macOS zou zijn vraag over het netwerk tonen zonder uitleg
+        guard Prefs.welcomed, let w = window?.window else { return }
         let now = w.isVisible || w.isMiniaturized || (NSApp.isHidden && open)
         let changed = now != open
         open = now
@@ -36,8 +40,12 @@ final class Share {
     /// De pagina is (opnieuw) geladen.
     func pageLoaded() {
         window?.runJS("if(window.sendReady) sendReady();")
+        loaded = true
+        if showWhenLoaded { showWhenLoaded = false; window?.runJS("if(window.sendShow) sendShow();") }
         if let s = last { window?.runJS("if(window.winSend) winSend(\(s));") }
     }
+    private var loaded = false                  // staat er een pagina in het venster?
+    private var showWhenLoaded = false          // bestanden uit Finder kwamen binnen voor de pagina er was
 
     /// Berichten van de pagina: send… en recv….
     func handle(_ cmd: String, _ m: [String: Any]) {
@@ -56,6 +64,13 @@ final class Share {
             if process != nil { tell(m) }       // zonder proces valt er niets te stoppen of te sluiten
         default: break
         }
+    }
+
+    /// Rechtermuisknop in Finder: de gebruiker koos deze bestanden zelf.
+    func send(files: [String]) {
+        asked = true
+        if loaded { window?.runJS("if(window.sendShow) sendShow();") } else { showWhenLoaded = true }
+        tell(["cmd": "sendItems", "name": Prefs.macShownName, "paths": files, "wanted": files.count, "there": true])
     }
 
     /// Rechtermuisknop in de catalogus: bestanden en mappen van een aangesloten schijf of van deze Mac.
@@ -178,14 +193,47 @@ final class Share {
         if let s = m["state"] as? [String: Any] {
             if let d = (s["result"] as? [String: Any])?["dest"] as? String { dest = d }
             keepAwake(s["job"] is [String: Any] || s["incoming"] is [String: Any])
+            askChanged(s["ask"] as? [String: Any])
             show(s)
         } else if m["front"] != nil {
-            (NSApp.delegate as? AppDelegate)?.showWindow()
+            askForAttention()
         } else if let t = m["notify"] as? String {
             // kijk je naar Free Space, dan zie je het daar al
             if !NSApp.isActive || window?.window?.isVisible != true { Jobs.shared.notifyPublic("Free Space", t) }
         }
     }
+
+    // MARK: melding bij een verzoek
+
+    /// Kijk je naar Free Space, dan staat de vraag daar al. Anders een melding, en het venster blijft waar het is.
+    private func askForAttention() {
+        guard let a = ask, let id = a["id"] as? String else { return }
+        if NSApp.isActive, let w = window?.window, w.isVisible, !w.isMiniaturized { return }
+        let n = a["count"] as? Int ?? 0, names = a["names"] as? [String] ?? []
+        shownAsk = id
+        Notice.shared.ask("\(a["who"] as? String ?? "Een toestel") wil je \(n == 1 ? "een bestand" : "\(Jobs.num(n)) bestanden") sturen",
+                          names.prefix(2).joined(separator: ", ") + (n > 2 ? "…" : "") + " (\(Jobs.bytes((a["total"] as? NSNumber)?.int64Value ?? 0))). Komt in Downloads.") { yes in
+            self.shownAsk = nil
+            guard let yes = yes else { (NSApp.delegate as? AppDelegate)?.showWindow(); return }     // op de melding zelf geklikt
+            guard self.process != nil else { return }
+            self.answered = yes ? id : nil
+            self.tell(["cmd": "recvAnswer", "id": id, "yes": yes])
+        }
+    }
+
+    private func askChanged(_ a: [String: Any]?) {
+        ask = a
+        if let id = shownAsk, a?["id"] as? String != id {                   // beantwoord of te laat: de melding weg
+            shownAsk = nil
+            Notice.shared.closeQuestion()
+        }
+        // aannemen ging niet (bv. te weinig plaats): dat staat in het venster, met de keuze voor een andere map
+        if let a = a, answered == a["id"] as? String, let t = a["note"] as? String, !t.isEmpty {
+            answered = nil
+            (NSApp.delegate as? AppDelegate)?.showWindow()
+        }
+    }
+    private var answered: String?               // aangenomen met de knop in de melding
 
     private func show(_ s: [String: Any]) {
         guard let d = try? JSONSerialization.data(withJSONObject: s), let js = String(data: d, encoding: .utf8) else { return }

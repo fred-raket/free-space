@@ -23,6 +23,16 @@
       <key>CFBundleURLSchemes</key><array><string>freespace</string></array>
     </dict>
   </array>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Stuur met Free Space…</string></dict>
+      <key>NSMessage</key><string>sendFromFinder</string>
+      <key>NSPortName</key><string>Schijfcatalogus</string>
+      <key>NSSendFileTypes</key><array><string>public.item</string></array>
+      <key>NSRequiredContext</key><dict/>
+    </dict>
+  </array>
   <key>NSBonjourServices</key>
   <array><string>_home-assistant._tcp</string></array>
   <key>NSAppTransportSecurity</key>

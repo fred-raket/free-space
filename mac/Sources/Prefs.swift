@@ -85,9 +85,15 @@ enum Prefs {
     }
 
     /// Bestanden aannemen van andere toestellen op het netwerk (elk verzoek wordt gevraagd):
-    /// "open" = zolang het venster open staat (standaard), "always" = ook zonder venster, "never" = nooit.
+    /// "open" = zolang het venster open staat, "always" = ook zonder venster (standaard), "never" = nooit.
+    /// Wanneer de balk "macOS blokkeert je netwerk" laatst getoond werd (0 = nog niet sinds het netwerk laatst werkte).
+    static var netWarned: Double {
+        get { d.double(forKey: "netWarned") }
+        set { d.set(newValue, forKey: "netWarned") }
+    }
+
     static var receive: String {
-        get { d.string(forKey: "receiveMode") ?? "open" }
+        get { d.string(forKey: "receiveMode") ?? "always" }
         set { d.set(newValue, forKey: "receiveMode") }
     }
 

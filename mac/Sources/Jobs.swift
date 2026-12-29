@@ -4,7 +4,6 @@
 
 import AppKit
 import IOKit.ps
-import UserNotifications
 
 extension Notification.Name {
     static let jobsChanged = Notification.Name("SchijfcatalogusJobsChanged")
@@ -40,7 +39,6 @@ final class Jobs {
         nc.addObserver(self, selector: #selector(didMount(_:)), name: NSWorkspace.didMountNotification, object: nil)
         nc.addObserver(self, selector: #selector(didUnmount(_:)), name: NSWorkspace.didUnmountNotification, object: nil)
         EjectGuard.shared.start()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         dailyTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in self?.dailyCheck() }
         pendingTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.sendPending() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { DiskWatcher.shared.refresh(); self.reportPresence() }
@@ -1007,11 +1005,11 @@ final class Jobs {
     func notifyPublic(_ title: String, _ body: String) { notify(title, body) }
 
     private func notify(_ title: String, _ body: String) {
-        let c = UNMutableNotificationContent()
-        c.title = title
-        c.body = body
-        let req = UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil)
-        UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
+        DispatchQueue.main.async {
+            // kijk je naar Free Space, dan zie je het daar al
+            if NSApp.isActive, NSApp.windows.contains(where: { $0.isVisible && !($0 is NSPanel) && $0.styleMask.contains(.titled) }) { return }
+            Notice.shared.tell(title, body)
+        }
     }
 
     static func num(_ n: Int) -> String {

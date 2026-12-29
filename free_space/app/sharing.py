@@ -3,7 +3,7 @@
 # Vrije software onder de GNU GPL v3.0 of later, zie LICENSE.
 """Sturen naar en ontvangen van andere toestellen in de Mac- en de Windows-app, rond send.py.
 
-Op het netwerk zijn we standaard zolang het venster van Free Space open staat (MODES: ook altijd of nooit), en zolang er iets
+Op het netwerk zijn we standaard altijd zolang Free Space draait (MODES: ook alleen met een open venster, of nooit), en zolang er iets
 loopt. Elk binnenkomend verzoek wordt gevraagd; geen antwoord is weigeren. De pagina kiest nooit zelf een pad:
 het programma opent het venster om te kiezen, of zoekt iets uit de catalogus op de aangesloten schijf (Windows: disks.inside, Mac: Share.inside).
 
@@ -21,7 +21,7 @@ import uuid
 import catalog
 import send
 
-MODES = ("open", "always", "never")   # ontvangen: zolang het venster open staat (standaard), ook zonder venster, of nooit
+MODES = ("open", "always", "never")   # ontvangen: zolang het venster open staat, ook zonder venster (standaard), of nooit
 ANSWER = 150                    # seconden om een verzoek aan te nemen; de verzender wacht er 180
 # Windows waarschuwt voor deze soorten als ze van een ander toestel komen
 PROGRAMS = {"exe", "msi", "msix", "appx", "bat", "cmd", "com", "ps1", "vbs", "vbe", "js", "jse", "wsf", "hta", "scr", "cpl", "lnk", "url", "reg",
@@ -76,13 +76,14 @@ def _volume(path):
 
 
 class Sharing:
-    """push(stand) gaat naar de pagina, front() haalt het venster naar voren, notify(tekst) is een melding van het systeem."""
-    def __init__(self, folder, alias, push, front, notify, mode="open", window=False, dest=None, multicast_port=send.PORT, custom=None, pick=False):
+    """push(stand) gaat naar de pagina, front() vraagt aandacht voor een verzoek (state()["ask"]), notify(tekst) is een melding van het systeem."""
+    def __init__(self, folder, alias, push, front, notify, mode="always", window=False, dest=None, multicast_port=send.PORT, custom=None, pick=False):
         self.folder, self.alias, self._push, self.front, self.notify = folder, alias, push, front, notify
-        self.mode, self.shown, self.dest, self.multicast_port = mode if mode in MODES else "open", window, dest or downloads(), multicast_port
+        self.mode, self.shown, self.dest, self.multicast_port = mode if mode in MODES else "always", window, dest or downloads(), multicast_port
         # waar het komt: elke keer eerst Downloads, of de eigen map (de laatst gekozen). pick = het programma kan een map laten kiezen
         self.custom, self.pick, self.use_custom, self.last_dest = custom or "", pick, False, self.dest
         self.node, self.opened, self.counting = None, False, False
+        self.opened_at, self.known, self.saved = 0, self._read_known(), 0     # toestellen die we al zagen: id > {alias, model, freeSpace, at}
         self.paths, self.items = [], []                 # gekozen om te sturen
         self.job = self.incoming = self.asking = self.result = None
         self.refused = {}
@@ -154,14 +155,51 @@ class Sharing:
             if not node:
                 continue
             try:
-                if not self.incoming and (n % 3 == 1 or not busy):
+                if not busy:
+                    node.refresh()
+                elif not self.incoming and n % 3 == 1:
                     node.announce()
+                self._remember(node)
                 self._watch(node)
                 if busy:
                     self.push()
                     time.sleep(.3)
             except OSError as e:
                 print("Sturen:", e)
+
+    # -------------------------------------------------------- wie zagen we al
+    def _read_known(self):
+        try:
+            with open(os.path.join(self.folder, "gezien.json"), encoding="utf-8") as f:
+                return {k: {"alias": str(v["alias"]), "model": str(v["model"]), "freeSpace": v["freeSpace"] is True, "at": float(v["at"])} for k, v in json.load(f).items()}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return {}
+
+    def _remember(self, node):
+        """Blijft op dit toestel. Alleen namen en wanneer, geen adressen: die veranderen."""
+        fresh = False
+        for p in node.peers(120):
+            fresh = fresh or p["id"] not in self.known
+            self.known[p["id"]] = {"alias": p["alias"], "model": p["model"], "freeSpace": p["freeSpace"], "at": p["seen"]}
+        if not self.known or not fresh and time.time() - self.saved < 300:
+            return
+        keep = sorted(((k, v) for k, v in self.known.items() if time.time() - v["at"] < 30 * 86400), key=lambda x: -x[1]["at"])[:30]
+        self.known, self.saved = dict(keep), time.time()
+        path = os.path.join(self.folder, "gezien.json")
+        try:
+            with open(path + ".nieuw", "w", encoding="utf-8") as f:
+                json.dump(self.known, f)
+            os.replace(path + ".nieuw", path)
+        except OSError:
+            pass                                        # niet erg: dan onthouden we het alleen nu
+
+    def _away(self, here):
+        """Toestellen van de laatste 30 dagen die nu niet antwoorden. Eerst even zoeken voor we dat zeggen."""
+        if time.time() - self.opened_at < 5:
+            return []
+        ids, names = {p["id"] for p in here}, {(p["alias"], p["model"]) for p in here}
+        gone = [v for k, v in self.known.items() if k not in ids and (v["alias"], v["model"]) not in names]
+        return sorted(gone, key=lambda v: -v["at"])[:5]
 
     def _watch(self, node):
         s, i = node._session, self.incoming
@@ -181,9 +219,11 @@ class Sharing:
     # -------------------------------------------------------- stand voor de pagina
     def state(self):
         node, job = self.node, self.job
+        here = node.peers(20) if node and self.opened else []
         return {"open": self.opened, "receive": self.mode, "name": self.alias, "dest": self.dest, "items": self.items, "counting": self.counting,
                 "address": ", ".join(node.addresses()) if node and self.opened else "",
-                "peers": [{k: p[k] for k in ("id", "alias", "model", "ip", "freeSpace")} for p in node.peers(20)] if node and self.opened else [],
+                "peers": [{k: p[k] for k in ("id", "alias", "model", "ip", "freeSpace")} for p in here],
+                "away": self._away(here) if node and self.opened else [],
                 "job": {k: v for k, v in job.items() if k != "stop"} if job else None,
                 "incoming": self.incoming, "result": self.result, "pick": self.pick, "custom": self.custom, "useCustom": self.use_custom,
                 "ask": {k: v for k, v in self.asking.items() if k not in ("event", "yes")} if self.asking else None}
@@ -192,6 +232,8 @@ class Sharing:
         self._push(self.state())
 
     def open(self, yes):
+        if yes and not self.opened:
+            self.opened_at = time.time()
         self.opened = yes
         if yes:
             self.result = None
@@ -321,7 +363,7 @@ class Sharing:
         self.result, self.use_custom = None, False
         self.push()
         self.front()
-        a["event"].wait(ANSWER)
+        answered = a["event"].wait(ANSWER)
         yes = a["yes"] and self.receive
         self.asking = None
         print(f"Ontvangen: {r['alias']} ({r['ip']}), {len(r['files'])} bestanden, {'aangenomen' if yes else 'geweigerd'}")
@@ -332,6 +374,8 @@ class Sharing:
         else:
             self.refused[r["ip"]] = time.time()
         self.push()
+        if not answered:
+            self.notify(f"{r['alias']} wou je {len(r['files'])} {'bestand' if len(r['files']) == 1 else 'bestanden'} sturen. Er kwam geen antwoord, dus er is niets ontvangen.")
         return dest if yes else None
 
     def place(self):

@@ -21,6 +21,12 @@ enum Welcome {
                 let found = find()
                 DispatchQueue.main.async { w.runJS("if(window.obFindResult) obFindResult(\(json(found)));") }
             }
+        case "obNet":            // macOS toont nu zijn vraag; het antwoord komt vanzelf in de pagina
+            NetAccess.shared.check()
+        case "obNetSeen":
+            Prefs.netWarned = Date().timeIntervalSince1970
+        case "obNetSettings":
+            NetAccess.shared.openSettings()
         case "obPick":
             pick(kind: msg["kind"] as? String ?? "video", w)
         case "obDone":
@@ -155,6 +161,7 @@ enum Welcome {
         if let a = m["autoCard"] as? Bool { Prefs.autoCard = a }
         if let a = m["mhlAlways"] as? Bool { Prefs.mhlAlways = a }
         Prefs.welcomed = true
+        defer { Share.shared.windowChanged(); NetAccess.shared.refresh() }
         appLog("Welkomstscherm: \(m["skipped"] as? Bool == true ? "overgeslagen" : (m["join"] as? Bool == true ? "aangesloten bij een team" : "ingesteld"))")
         if m["skipped"] as? Bool == true { w.pushMounted(); return }
         if let a = m["apply"] as? [String: Any] { Prefs.applyTeam(a) }

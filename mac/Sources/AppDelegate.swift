@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         buildMainMenu()
+        NSApp.servicesProvider = self
         OwnServer.shared.startAll()
         main = MainWindowController()
         // vanzelf gestart bij het inloggen: rustig op de achtergrond, zonder venster
@@ -44,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         main.connect()
         Share.shared.windowChanged()
+        NetAccess.shared.refresh()
         SyncManager.shared.startTimer()
         Jobs.shared.start()
         Updater.shared.start()
@@ -53,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Dock-icoon: alleen zolang er een venster open is
         for n in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification, NSWindow.didMiniaturizeNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
-                DispatchQueue.main.async { self?.updateDockIcon(); Share.shared.windowChanged() }
+                DispatchQueue.main.async { self?.updateDockIcon(); Share.shared.windowChanged(); if n == NSWindow.didBecomeKeyNotification { NetAccess.shared.refresh() } }
             }
         }
     }
@@ -125,6 +127,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Rechtermuisknop in Finder > "Stuur met Free Space…" (NSServices in Info.plist).
+    @objc func sendFromFinder(_ pb: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        guard !urls.isEmpty else { return }
+        // nog niet ingesteld: eerst het welkomstscherm afmaken
+        guard main != nil, Prefs.welcomed else { if main != nil { showWindow() }; return }
+        appLog("Sturen vanuit Finder: \(urls.count)")
+        showWindow()
+        Share.shared.send(files: urls.map { $0.path })
+    }
 
     /// Uitnodigingslink: freespace://join?url=http://...
     func application(_ application: NSApplication, open urls: [URL]) {

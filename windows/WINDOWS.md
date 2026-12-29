@@ -60,6 +60,31 @@ GEBOUWD op de Mac, 28 december 2026 (getest in een proefapp met het echte venste
 - Minimaliseren tijdens sturen of ontvangen: rondje bij de schijf (`sendCopy`, `vol` in de stand: "E:" via `letter` uit `winMounted`) en onderaan (`#ftSend`), klik = venster terug. Gevraagd door Fred, op Windows zag hij niets, en `Sharing.go` geeft nu ook een melding als sturen klaar of mislukt is. Op Windows nog niet gedraaid.
 - Rechtermuisknop: het menu op de Mac wacht niet meer op `clickItem` en toont de naam. `S.inspTurn`: een traag antwoord van een vorige klik verandert de selectie niet meer (geldt ook voor Windows, daar nog nakijken). `ctxPick` zet bij het kiezen in het Mac-menu de selectie terug van toen het openging.
 
+## Nog te doen op Windows: melding bij een verzoek (29 december 2026)
+
+Fred wil altijd bereikbaar zijn zolang Free Space draait, ook zonder venster, met een melding in plaats van een venster dat opspringt. Op de Mac gebouwd, het gedeelde deel (`send.py`, `sharing.py`, de pagina) is op Windows nog niet gedraaid.
+
+1. Zelftest draaien: `send.py` luistert nu met één `select` zonder klok (`_listen`, stoppen via `socketpair`). Nakijken dat stoppen en weer aanmelden vlot gaat, en dat het in rust 0% processor gebruikt.
+2. Een melding met de knoppen Aannemen en Weigeren: "Fred wil je 12 bestanden sturen", met de eerste namen en de grootte. `pystray` kan geen knoppen, dus een echte Windows-melding of een klein eigen venster rechtsonder. Het mag de cursor niet afpakken. Bij het starten in `make_sharing` is `front` nu `self.show`: dat wordt deze melding, behalve als het venster vooraan staat. Lukt de melding niet, dan `self.show`.
+3. Knoppen > `sharing.answer(id, ja)`. Komt er daarna een `note` in `state()["ask"]` (te weinig plaats), dan het venster tonen. Is de vraag weg of beantwoord, dan ook de melding weg. Klik op de melding zelf = venster openen.
+4. Pas als dat werkt: `receive_mode()` in `launcher.py` standaard "always". Wie zelf koos, houdt zijn keuze.
+5. De lijst "Laatst gezien … nu niet bereikbaar" nakijken in het venster Stuur naar.
+
+## Nog te doen op Windows: sturen vanuit Verkenner (29 december 2026)
+
+Fred wil Free Space in **Delen** (rechtermuisknop > Delen), met **Kopiëren naar** (Send to) als tweede keuze. Op de Mac is het "Stuur met Free Space…" in Finder.
+
+Begin met Kopiëren naar, dat kan zonder handtekening:
+
+1. Snelkoppeling "Free Space" in de map `shell:sendto` (per gebruiker, geen beheerder nodig), die `FreeSpace.exe --stuur <paden>` start. Aan en uit te zetten zoals starten met Windows, en weg als de gebruiker ze uitzet.
+2. `--stuur` in `launcher.py`: draait Free Space al, dan de paden doorgeven aan dat programma (nu gaat er alleen een signaal `Toon`, zonder inhoud). Alleen binnen dezelfde gebruiker, nooit via een open netwerkpoort. Draait het nog niet, dan gewoon starten en daarna doorgeven.
+3. Daar `sendItems` met `paths`, `wanted` = aantal en `there` = true naar `sharing.py`, het venster tonen, en in de pagina `sendShow()` oproepen (anders blijft het stuurvenster dicht). Testen met spaties, accenten, een map, veel bestanden tegelijk (de opdrachtregel heeft een maximumlengte) en een netwerkschijf.
+
+Daarna Delen. Dat vraagt een pakket-identiteit: een klein MSIX-pakket naast het gewone programma ("package with external location") met een share target in het manifest. Dat pakket moet getekend zijn met een certificaat dat de pc vertrouwt.
+
+4. Eerst alleen op Freds laptop uitproberen of het werkt met onze Python-app. Een eigen testcertificaat vertrouwen verandert de beveiliging van de laptop: eerst aan Fred vragen, en het daarna weer verwijderen. Nooit gebruikers een eigen certificaat laten vertrouwen.
+5. Voor gebruikers zijn er twee gratis wegen om te bekijken: SignPath Foundation (tekent open source, zij staan dan als uitgever vermeld) of de Microsoft Store (tekent zelf, account voor een persoon is gratis). Dat beslist Fred.
+
 Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets stuk is:
 
 1. `python3 windows/stuurtest.py zelftest` moet `ALLES OK` geven (`send.py` is op Windows gewijzigd, ook voor de Mac).
