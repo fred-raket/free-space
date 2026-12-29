@@ -54,6 +54,7 @@
   - In de lijst staat ook wie je de laatste 30 dagen zag en nu niet bereikbaar is, met wanneer.
   - Free Space vraagt bij elk verzoek of je het aanneemt. Er wordt nooit iets overschreven.
   - Tijdens het sturen of ontvangen kan je het venster minimaliseren: een rondje toont de voortgang bij de schijf en onderaan, zoals bij gewoon kopiëren. Je krijgt een melding als het klaar is.
+  - Het voorstel om iets in het juiste project te zetten werkt ook op Windows.
   - Op Windows komt een verzoek nu als melding rechtsonder, met Aannemen en Weigeren. Er springt geen venster meer op en wat je aan het typen bent, loopt gewoon door. Zo ben je ook bereikbaar als het venster dicht is.
   - In Verkenner: rechtermuisknop, Kopiëren naar, Free Space. De bestanden staan dan klaar in Stuur naar. Uitzetten kan in het menu Free Space.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.

@@ -725,7 +725,7 @@ class App:
             if not self.looking():                      # ook als het venster achter een ander programma staat
                 self.tray.notify(text, "Free Space")
         self.sharing = sharing.Sharing(os.path.join(DATA, "toestel"), prefs.get("mac") or socket.gethostname(), push, self.attention, notify,
-                                       mode=self.receive_mode(), window=window, custom=prefs.get("recvFolder"), pick=True)
+                                       mode=self.receive_mode(), window=window, custom=prefs.get("recvFolder"), pick=True, projects=self.find_projects)
 
     def looking(self):
         """Staat Free Space vooraan?"""
@@ -751,8 +751,9 @@ class App:
             self.accepted = a["id"] if yes else None
             s.answer(a["id"], yes)
         self.asked = a["id"]
+        where = f"Hoort bij {a['project']['name']}: klik hier voor die map. Aannemen = Downloads." if a["project"] else "Komt in Downloads."
         what = "een bestand" if n == 1 else f"{n:,} bestanden".replace(",", ".")
-        if not self.notice.ask(f"{a['who']} wil je {what} sturen", f"{', '.join(a['names'][:2])}{'…' if n > 2 else ''} ({size.replace('.', ',')}). Komt in Downloads.", done):
+        if not self.notice.ask(f"{a['who']} wil je {what} sturen", f"{', '.join(a['names'][:2])}{'…' if n > 2 else ''} ({size.replace('.', ',')}). {where}", done):
             self.asked = None
             self.show()
         elif s.asking is not a:                         # al voorbij terwijl de melding kwam
@@ -823,6 +824,26 @@ class App:
                         if v else "De schijf hangt niet meer aan deze pc."}
             s.push()
 
+    def find_projects(self, names):
+        """Projecten met zo'n naam op een schijf die nu aan deze pc hangt: uit de catalogus, en nagekeken op de schijf.
+        De catalogus noemt alleen de naam van de schijf. Dragen er twee dezelfde naam, dan is het niet duidelijk welke, dus geen van beide."""
+        want = {sharing._same(n) for n in names}
+        rows = [p for p in catalogs.api(self.server.direct, "api/project_places", 2) if sharing._same(p["name"]) in want]
+        if not rows:
+            return []
+        here, links, me = self.catalog_disks(), self.links(self.selected), "mac:" + self.pc_name()
+        on = {d["uuid"]: v for v in disks.mounted() for d in [disks.remembered(links, v, here)] if d}
+        out = []
+        for p in rows:
+            same = [d for d in here if d["name"] == p["disk"]]
+            if len(same) != 1:
+                continue
+            u = same[0]["uuid"]
+            full = pc.resolve(self.pc_folders(), p["path"]) if u == me else disks.inside(on[u], p["path"]) if u in on else None
+            if full and os.path.isdir(full):
+                out.append({"name": p["name"], "path": full, "disk": p["disk"]})
+        return out
+
     def share_command(self, cmd, m, text):
         s = self.sharing
         if cmd == "sendOpen":
@@ -848,7 +869,7 @@ class App:
         elif cmd == "recvSet":
             self.set_receive(text("mode"))
         elif cmd == "recvPlace":
-            s.choose(m.get("custom") is True)
+            s.choose(m.get("custom") is True, project=m.get("project") is True)      # nooit een pad van de pagina
         elif cmd == "recvPick":
             got = self.dialog(self.webview.FileDialog.FOLDER, directory=s.custom if os.path.isdir(s.custom) else "")
             if got:

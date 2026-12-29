@@ -90,11 +90,25 @@ Daarna Delen. Dat vraagt een pakket-identiteit: een klein MSIX-pakket naast het 
 4. Eerst alleen op Freds laptop uitproberen of het werkt met onze Python-app. Een eigen testcertificaat vertrouwen verandert de beveiliging van de laptop: eerst aan Fred vragen, en het daarna weer verwijderen. Nooit gebruikers een eigen certificaat laten vertrouwen.
 5. Voor gebruikers zijn er twee gratis wegen om te bekijken: SignPath Foundation (tekent open source, zij staan dan als uitgever vermeld) of de Microsoft Store (tekent zelf, account voor een persoon is gratis). Dat beslist Fred.
 
-## Ook nakijken op Windows: vanzelf verkleinen (29 december 2026)
+## Delen in Verkenner: PROEF GELUKT op Freds laptop, 29 december 2026 (zit nog niet in de app)
+
+Free Space stond in het deelvenster van Windows 10 (19045) en de bestanden kwamen in Stuur naar, met een map, accenten en &, met Free Space dicht en al open. Getest met een eigen programmaatje dat het deelvenster opent, niet met de knop Delen in Verkenner zelf. Certificaat, sleutel en pakket zijn weer verwijderd.
+
+- Bronnen in `windows/delen/`: `Delen.cs` (klein C#-programma van 1 taak: paden aannemen en `FreeSpace.exe --stuur` starten), `Delen.manifest` (koppelt de exe aan het pakket), `AppxManifest.xml` (pakket met external location, alleen met twee logo's erbij). Python hoeft niets van het pakket te weten.
+- Bouwen: `csc.exe` van .NET Framework 4 (zit in Windows) met de winmd-bestanden uit `System32\WinMetadata`. `AsTask` compileert daar niet mee, daarom wacht `Delen.cs` zelf. Pakket: `makeappx pack /nv` en `signtool`, uit NuGet `Microsoft.Windows.SDK.BuildTools` (22 MB).
+- Registreren: `Add-AppxPackage -Path ... -ExternalLocation <map van FreeSpace.exe>`, per gebruiker, zonder beheerder. `Publisher` moet in de drie bestanden gelijk zijn aan de naam in het certificaat.
+- Een certificaat dat alleen in `CurrentUser\TrustedPeople` staat, weigert Windows (0x800B0109). Het moet voor de hele computer, dus met beheerdersrechten. Voor gebruikers kan het daarom alleen met een echt certificaat (SignPath) of de Microsoft Store: dat beslist Fred.
+- Nog te doen als er een certificaat is: bouwen in `build.py` en `release.yml`, registreren en weghalen vanuit de app (aan/uit zoals Kopiëren naar), en opnieuw registreren als de map verhuist.
+
+## Vanzelf verkleinen: NAGEKEKEN op Windows, 29 december 2026 (niet getest door Fred)
+
+In orde. Twee dingen bijgekomen in de pagina, dus ook voor de Mac: na een verzoek tussendoor verkleint een lopende overdracht opnieuw, en "klaar" blijft staan zolang Free Space niet het actieve venster is (`document.hasFocus()`). Op de Mac nog nakijken. De opdracht was:
 
 Zodra het andere toestel aanneemt, verkleint het stuurvenster naar een melding onderaan met de voortgang (`#sendpill` in de pagina, gedeeld met de Mac). Nakijken bij sturen en ontvangen: verkleinen, klik haalt het venster terug, het kruisje laat alleen de regel onderaan over, klaar wordt kort gemeld, een fout of weigering toont het venster weer. De melding van Windows komt niet als je al naar Free Space kijkt.
 
-## Nog te doen op Windows: voorstel om iets in een project te zetten (29 december 2026)
+## Voorstel om iets in een project te zetten: GEBOUWD op Windows, 29 december 2026 (niet getest door Fred)
+
+`App.find_projects` in `launcher.py`, ook voor de eigen pc. Dragen twee schijven in de catalogus dezelfde naam, dan geen voorstel: `project_places` geeft geen uuid. De melding van Windows noemt het project, een klik erop toont de keuze. De opdracht was:
 
 Stuurt iemand iets uit een project dat ook op een aangesloten schijf van deze pc staat, dan toont de vraag om aan te nemen een extra knop met die map. `sharing.py` en de pagina doen het werk, `launcher.py` moet nog twee dingen aanleveren:
 
