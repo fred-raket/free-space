@@ -85,6 +85,7 @@ final class Jobs {
 
     @objc private func didMount(_ n: Notification) {
         guard let url = n.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+        if Volumes.isNetwork(url) { return appLog("Netwerkmap aangesloten, niets mee te doen: \(url.path)") }
         EjectGuard.shared.mounted(url)
         let keys: Set<URLResourceKey> = [.volumeIsInternalKey, .volumeIsLocalKey, .volumeIsReadOnlyKey, .volumeIsRootFileSystemKey, .volumeIsBrowsableKey]
         let v = try? url.resourceValues(forKeys: keys)
@@ -127,13 +128,11 @@ final class Jobs {
 
     /// Schijven die nu aangesloten zijn en in aanmerking komen (voor het menu).
     static func mountedDisks() -> [URL] {
-        let keys: [URLResourceKey] = [.volumeIsInternalKey, .volumeIsLocalKey, .volumeIsReadOnlyKey,
-                                      .volumeIsRootFileSystemKey, .volumeIsBrowsableKey, .volumeNameKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        return urls.filter { eligible($0) && !isCard($0) }
+        return Volumes.local().filter { eligible($0) && !isCard($0) }
     }
 
     static func eligible(_ url: URL) -> Bool {
+        if Volumes.isNetwork(url) { return false }
         let keys: Set<URLResourceKey> = [.volumeIsInternalKey, .volumeIsLocalKey, .volumeIsReadOnlyKey,
                                          .volumeIsRootFileSystemKey, .volumeIsBrowsableKey]
         guard let v = try? url.resourceValues(forKeys: keys) else { return false }
@@ -150,6 +149,7 @@ final class Jobs {
 
     /// Een geheugenkaart van een camera (komt in een volgende versie).
     static func isCard(_ url: URL) -> Bool {
+        if Volumes.isNetwork(url) { return false }                 // nooit een kaart, en de server kan weg zijn
         let fm = FileManager.default
         for m in ["DCIM", "PRIVATE", "AVCHD", "CONTENTS", "XDROOT", "MISC"] {
             if fm.fileExists(atPath: url.appendingPathComponent(m).path) { return true }
@@ -324,12 +324,12 @@ final class Jobs {
 
     /// Kaarten die nu aangesloten zijn (voor het menu).
     static func mountedCards() -> [URL] {
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
-        return urls.filter { isCard($0) && cardOK($0) }
+        return Volumes.local().filter { cardOK($0) && isCard($0) }
     }
 
     /// Een kaart mag ook in de ingebouwde kaartlezer zitten (telt als intern) of op slot staan.
     static func cardOK(_ url: URL) -> Bool {
+        if Volumes.isNetwork(url) { return false }
         guard let v = try? url.resourceValues(forKeys: [.volumeIsLocalKey, .volumeIsRootFileSystemKey]) else { return false }
         return v.volumeIsRootFileSystem != true && v.volumeIsLocal != false && url.path.hasPrefix("/Volumes/")
     }
@@ -583,7 +583,7 @@ final class Jobs {
                 entries[(i * chunk)..<min((i + 1) * chunk, entries.count)].map { $0.row }
             }, progress: { p in
                 DispatchQueue.main.async { self.percent = Int(p * 100) }
-                self.setStatus("\(label): versturen \(Int(p * 100))%")
+                self.setStatus(Jobs.sendText(label, "versturen", p, catalog))
             }, cancelled: { self.cancelFlag })
             updateLocal(catalog: catalog, label: label, info: info, user: user, decision: decision, entries: entries)
             finished(label: label, catalog: catalog, result: r, ejectURL: ejectURL)
@@ -691,7 +691,7 @@ final class Jobs {
 
     /// Uitwerpknop in de zijbalk: een aangesloten schijf of kaart uitwerpen, net als in de Finder.
     func ejectVolume(_ name: String) {
-        let vols = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeNameKey], options: [.skipHiddenVolumes]) ?? []
+        let vols = Volumes.local()
         let found = readyToEject[name] ?? vols.first(where: { u in
             u.path.hasPrefix("/Volumes/") && (u.lastPathComponent == name || (try? u.resourceValues(forKeys: [.volumeNameKey]).volumeName) == name)
         })
@@ -752,6 +752,13 @@ final class Jobs {
     func pendingCount(_ c: Catalog) -> Int {
         ((try? FileManager.default.contentsOfDirectory(atPath: pendingDir(c).path)) ?? [])
             .filter { !$0.hasPrefix(".") && !$0.hasSuffix(".tmp") }.count
+    }
+
+    /// Tekst tijdens het doorgeven. Bij 100% is alles verstuurd, maar de catalogus moet het dan nog verwerken: bij een
+    /// grote schijf duurt dat op een Pi meer dan een minuut. Zeg dat, anders lijkt het vast te zitten.
+    static func sendText(_ label: String, _ what: String, _ p: Double, _ c: Catalog) -> String {
+        p < 1 ? "\(label): \(what) \(Int(p * 100))%"
+              : "\(label): alles verstuurd, \(c.isLocalOnly ? "de catalogus" : "Home Assistant") verwerkt het nog…"
     }
 
     /// Bezig met doorgeven aan Home Assistant?
@@ -837,7 +844,7 @@ final class Jobs {
                     let r = try API.upload(base, info: info, user: user, decision: decision, chunks: parts, chunk: { i in
                         let data = try Data(contentsOf: dir.appendingPathComponent(String(format: "deel-%04d.json", i)))
                         return (try JSONSerialization.jsonObject(with: data) as? [[Any]]) ?? []
-                    }, progress: { p in self.setStatus("\(label): doorgeven aan \(c.name) \(Int(p * 100))%") }, cancelled: { false })
+                    }, progress: { p in self.setStatus(Jobs.sendText(label, "doorgeven aan \(c.name)", p, c)) }, cancelled: { false })
                     try? FileManager.default.removeItem(at: dir)
                     haDisks = nil
                     sent += 1

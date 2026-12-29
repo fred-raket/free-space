@@ -67,6 +67,14 @@ def _quarantine(paths):
             print("Sturen: niet aangeduid als gedownload:", os.path.basename(p), os.strerror(ctypes.get_errno()))
 
 
+def _volume(path):
+    """Schijf van een pad, voor het rondje in de pagina: "E:" op Windows, "T7" voor /Volumes/T7, leeg = de Mac zelf."""
+    if sys.platform == "win32":
+        return os.path.splitdrive(path)[0].upper()
+    p = os.path.abspath(path).split("/")
+    return p[2] if len(p) > 2 and p[1] == "Volumes" else ""
+
+
 class Sharing:
     """push(stand) gaat naar de pagina, front() haalt het venster naar voren, notify(tekst) is een melding van het systeem."""
     def __init__(self, folder, alias, push, front, notify, mode="open", window=False, dest=None, multicast_port=send.PORT, custom=None, pick=False):
@@ -264,7 +272,7 @@ class Sharing:
             peer = next((p for p in self.node.peers() if p["id"] == peer_id), None) if self.node else None
             if not peer or not self.paths or self.job or self.counting:
                 return
-            job = self.job = {"who": peer["alias"], "done": 0, "total": 0, "name": "", "waiting": True, "stop": threading.Event()}
+            job = self.job = {"who": peer["alias"], "done": 0, "total": 0, "name": "", "waiting": True, "vol": _volume(self.paths[0]), "stop": threading.Event()}
             node, paths, self.result = self.node, list(self.paths), None
         self.push()
         last, t0 = [0], [None]
@@ -289,6 +297,10 @@ class Sharing:
             self.paths, self.items = [], []
         self._need()
         self.push()
+        if not job["stop"].is_set():                    # zelf gestopt: dat weet je al
+            n = result.get("sent", 0)
+            self.notify(f"Sturen naar {peer['alias']} is niet gelukt: {result['error']}" if result.get("error") else
+                        f"{n} {'bestand' if n == 1 else 'bestanden'} aangekomen bij {peer['alias']}" + (f", {result['failedCount']} niet gelukt" if result["failedCount"] else ""))
 
     def stop(self):
         job = self.job
@@ -315,7 +327,7 @@ class Sharing:
         print(f"Ontvangen: {r['alias']} ({r['ip']}), {len(r['files'])} bestanden, {'aangenomen' if yes else 'geweigerd'}")
         dest = self.last_dest = self.place()
         if yes:
-            self.incoming = {"who": r["alias"], "done": 0, "total": r["total"], "count": 0, "of": len(r["files"]), "at": time.time()}
+            self.incoming = {"who": r["alias"], "done": 0, "total": r["total"], "count": 0, "of": len(r["files"]), "vol": _volume(dest), "at": time.time()}
             self.wake.set()
         else:
             self.refused[r["ip"]] = time.time()

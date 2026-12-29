@@ -175,8 +175,9 @@ label.bkon input{accent-color:var(--accent);margin:0}
 #jobpill.klaar i{animation:none;border-color:var(--accent);background:var(--accent)}
 @keyframes draai{to{transform:rotate(360deg)}}
 #ftBack{color:var(--accent);white-space:nowrap;flex:none}
-#ftCopy button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
-#ftCopy button:hover{text-decoration:underline}
+#ftCopy button,#ftSend button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:0}
+#ftSend{display:inline-flex;align-items:center;gap:4px}
+#ftCopy button:hover,#ftSend button:hover{text-decoration:underline}
 .disk .ej{border:none;background:transparent;color:var(--muted);cursor:pointer;padding:2px 3px;margin-left:2px;border-radius:5px;display:grid;place-items:center}
 .disk .ej:hover{color:var(--text);background:var(--line2)}
 @media (max-width:900px){.htiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -477,6 +478,11 @@ input:focus,select:focus{border-color:var(--accent)}
 .fc-pick .lrow small{display:block;color:var(--dim);font-family:var(--mono);font-size:11px}
 /* meerdere items geselecteerd (Cmd/Shift+klik) */
 .row.msel{background:#1d4f7a}
+/* geselecteerd: ook grootte, datum, icoon en pijltje goed leesbaar op de kleur */
+.row.sel,.row.msel,tr.r.sel td,.prow.sel{--dim:rgba(255,255,255,.78);--muted:rgba(255,255,255,.85)}
+.row.sel .ic svg[stroke="#8e8e93"],.row.msel .ic svg[stroke="#8e8e93"]{stroke:var(--muted)}
+html.lightbg .row.sel .nm{color:var(--text)}
+html.lightbg .row.sel,html.lightbg .row.msel,html.lightbg tr.r.sel td,html.lightbg .prow.sel{--dim:rgba(0,0,0,.68);--muted:rgba(0,0,0,.75)}
 .row .sz.cd{display:inline-flex;align-items:center;flex:none}
 .row .sz.cd .fsz{min-width:56px;text-align:right}
 .row .nm{min-width:70px}
@@ -608,7 +614,7 @@ html.lightbg .modal-bg{background:#0005}
   <section class="inspector"><button class="mback" id="mbackDetail" style="padding-left:0">‹ Terug</button><div id="insp"></div></section>
 
   <div id="jobpill" role="status"><i></i><span></span></div>
-  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><span id="ftBack"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
+  <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><span id="ftSend"></span><span id="ftBack"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
 </div>
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
@@ -802,15 +808,24 @@ window.thumbState = () => {
 };
 // kopie bezig naar deze schijf: rondje met de voortgang, klik = het kopieervenster terug naar voren
 const copyKey = d => d.live || (d.kind === 'intern' && d.name === (window.__scPrefs || {}).mac) ? '@mac' : diskOn(d) ? mountName(d) : '';
+// sturen naar of ontvangen van een ander toestel, als een gewone kopie: bij de schijf waar het vandaan komt of heen gaat
+function sendCopy(){
+  const s = window.__scSend || {}, j = s.job || s.incoming;
+  if(!j) return null;
+  const pct = j.total ? Math.floor(j.done / j.total * 100) : 0, v = j.vol || '';
+  const on = IS_WINAPP ? ((window.__scVolumes || []).find(x => v && x.letter.toUpperCase() === v) || {}).name : v || '@mac';
+  return {id: 'send', pct, done: false, disks: on ? [on] : [],
+    tip: j.waiting ? `Wachten op ${j.who}` : `${s.job ? 'Sturen naar' : 'Ontvangen van'} ${j.who}: ${pct}%`};
+}
 function copyOf(key){
-  const l = (window.__scCopies || []).filter(c => c.disks.includes(key));
+  const l = (window.__scCopies || []).concat(sendCopy() || []).filter(c => c.disks.includes(key));
   return l.find(c => !c.done && c.pct > 0) || l.find(c => !c.done) || l[l.length - 1];
 }
 function copyRing(c){
   if(!c) return '';
-  const tip = c.done ? (c.ok ? `Kopie naar ${c.title} is klaar` : `Kopie naar ${c.title}: niet alles is gelukt`) : `Kopiëren naar ${c.title}: ${c.pct}%`;
+  const tip = c.tip ? c.tip : c.done ? (c.ok ? `Kopie naar ${c.title} is klaar` : `Kopie naar ${c.title}: niet alles is gelukt`) : `Kopiëren naar ${c.title}: ${c.pct}%`;
   const len = 2 * Math.PI * 7;
-  return `<button class="cpring ${c.done ? (c.ok ? 'ok' : 'bad') : ''}" data-copy="${c.id}" title="${esc(tip)}. Klik voor het kopieervenster." aria-label="${esc(tip)}">
+  return `<button class="cpring ${c.done ? (c.ok ? 'ok' : 'bad') : ''}" data-copy="${c.id}" title="${esc(tip)}. Klik voor het venster." aria-label="${esc(tip)}">
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="var(--line2)" stroke-width="2.5"/>
     <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" transform="rotate(-90 9 9)" stroke-dasharray="${(len * (c.done ? 100 : Math.max(c.pct, 2)) / 100).toFixed(1)} ${len.toFixed(1)}"/>
     ${c.done ? (c.ok ? '<path d="M6 9.2 8.2 11.3 12 7" stroke="currentColor" stroke-width="1.6"/>' : '<path d="M9 5.5v4M9 12v.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>') : ''}</svg></button>`;
@@ -824,7 +839,7 @@ window.copyState = () => {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-copy]');
-  if(b){ e.stopPropagation(); e.preventDefault(); appPost({cmd: 'showCopy', id: +b.dataset.copy}); }
+  if(b){ e.stopPropagation(); e.preventDefault(); if(b.dataset.copy === 'send') sendOpen(); else appPost({cmd: 'showCopy', id: +b.dataset.copy}); }
 }, true);
 // Wat de Mac-app aan het doen is: inlezen in een melding onderaan, toestel en plaats lezen rustig in de voettekst.
 let saidId = 0, saidT = 0;
@@ -1064,6 +1079,7 @@ const diskOn = d => {
 const mountName = d => (window.__scMountedIds || {})[d.uuid] || d.name;
 
 function showSelection(items, title){
+  S.inspTurn = (S.inspTurn || 0) + 1;
   S.selItems = items;
   const files = items.reduce((a, x) => a + (x.files || 0), 0);
   const size = items.reduce((a, x) => a + (x.size || 0), 0);
@@ -1132,8 +1148,11 @@ function selReveal(){
   appPost({cmd: 'reveal', disk: S.selDisk, items: S.selItems.map(x => ({path: x.path, is_dir: x.is_dir}))});
 }
 
-// Rechtermuisklik op een bestand of map: het menu van de Mac zelf (via de app)
-document.addEventListener('contextmenu', async ev => {
+// Rechtermuisklik op een bestand of map: het menu van de Mac zelf (via de app). Het komt meteen: nooit eerst op de
+// catalogus wachten, dan kan het nog bij het vorige bestand horen. ctxPick zet bij het kiezen de selectie terug van toen het
+// menu openging, want intussen kan de pagina ververst zijn.
+window.ctxPick = () => { if(S.ctxSel){ S.selItems = S.ctxSel.items; S.selDisk = S.ctxSel.disk; S.inspTurn = (S.inspTurn || 0) + 1; } };
+document.addEventListener('contextmenu', ev => {
   const row = ev.target.closest && ev.target.closest('.col .row');
   if(IS_WINAPP || !row || !inMacApp() || !S.disk || !diskMounted(S.disk.name)) return;
   ev.preventDefault();
@@ -1144,11 +1163,12 @@ document.addEventListener('contextmenu', async ev => {
   if(S.msel && S.msel.col === i && S.msel.ids.has(id)){
     items = col.items.filter(e => S.msel.ids.has(e.id));
   } else {
-    await clickItem(i, id);
-    items = (S.columns[i] || col).items.filter(e => e.id === id);
+    items = col.items.filter(e => e.id === id);
+    clickItem(i, id);
   }
   S.selItems = items.map(e => ({path: e.path, is_dir: e.is_dir, size: e.size, mtime: e.mtime}));
   S.selDisk = S.disk.name;
+  S.ctxSel = {items: S.selItems, disk: S.selDisk};
   appPost({cmd: 'context', disk: S.disk.name, items: S.selItems.map(x => ({path: x.path, is_dir: x.is_dir})),
            dests: (window.__scDest || []).map(d => ({id: d.id, name: d.name}))});
 });
@@ -1807,7 +1827,11 @@ async function clickItem(i, id){
   col.sel = id;
   S.columns = S.columns.slice(0, i+1);
   S.focusCol = i;
-  if(item.is_dir) S.columns.push({ parent:id, items: S.disk.live ? await liveList(item.path) : await api('/api/list?parent='+id), sel:null });
+  if(item.is_dir){
+    const cols = S.columns, items = S.disk.live ? await liveList(item.path) : await api('/api/list?parent='+id);
+    if(S.columns !== cols || S.msel || cols[i].sel !== id) return;         // intussen iets anders aangeklikt
+    cols.push({ parent:id, items, sel:null });
+  }
   renderCols();
   qlUpdate();
   await inspect(id);
@@ -1929,6 +1953,7 @@ function cardInspector(d){
 
 // Detail van een bestand of map op de Mac zelf (live, niet uit de catalogus)
 function liveInspect(id){
+  S.inspTurn = (S.inspTurn || 0) + 1;
   let e = null;
   for(const c of S.columns){ e = (c.items || []).find(x => x.id === id); if(e) break; }
   if(!e) return;
@@ -1948,6 +1973,7 @@ function liveInspect(id){
   S.selDisk = disk.name;
 }
 function diskInspector(d){
+  S.inspTurn = (S.inspTurn || 0) + 1;
   if(d.live){
     $('#insp').innerHTML = `<div class="thumb">${big(ICONS.mac || ICONS.folder, 44)}</div><h3>${esc(d.name)}</h3><span class="badge">Deze Mac · live</span>
       <p style="color:var(--muted);font-size:13px;line-height:1.5;margin-top:12px">Je Mac wordt niet ingelezen in deze catalogus. Je ziet hem hier live: bladeren, slepen, kopiëren en plakken werken gewoon, maar collega's zien hem niet en hij telt niet mee bij zoeken.</p>`;
@@ -2080,8 +2106,9 @@ async function showFree(id){
 
 async function inspect(id){
   if(S.disk && S.disk.live) return liveInspect(id);
+  const turn = S.inspTurn = (S.inspTurn || 0) + 1;
   const e = await api('/api/entry?id='+id);
-  if(!e) return;
+  if(!e || turn !== S.inspTurn) return;       // een traag antwoord van een vorige klik mag de selectie niet meer veranderen
   const disk = S.disks.find(d => d.id === e.disk_id) || {};
   const isVid = e.kind === 'video';
   let extra = '';
@@ -4770,7 +4797,7 @@ let sendShut = true, sendDrawn = '', sendSeen = null;
 const sendCount = n => `${num(n)} ${n === 1 ? 'bestand' : 'bestanden'}`;
 const folderName = p => p.split(/[\\/]/).filter(Boolean).pop() || p;       // D:\Project > Project, D:\ > D:
 function sendOpen(){ sendShut = false; appPost({cmd: 'sendOpen'}); }
-function sendClose(){ sendShut = true; $('#sendBg').classList.remove('show'); sendDrawn = ''; appPost({cmd: 'sendClose'}); }
+function sendClose(){ sendShut = true; $('#sendBg').classList.remove('show'); sendDrawn = ''; appPost({cmd: 'sendClose'}); if(window.__scSend) winSend(window.__scSend); }
 function sendBar(done, total){ return `<div class="bigprog"><i style="width:${total ? Math.floor(done / total * 100) : 0}%"></i></div>`; }
 function winSend(s){
   window.__scSend = s;
@@ -4779,6 +4806,10 @@ function winSend(s){
   if(news && news !== sendSeen) sendShut = false;
   sendSeen = news;
   $('#sendBg').classList.toggle('show', !sendShut);
+  // het rondje staat bij de schijf; geminimaliseerd ook onderaan, met tekst. Een klik haalt het venster terug
+  const c = sendCopy();
+  $('#ftSend').innerHTML = sendShut && c ? copyRing(c) + `<button data-copy="send">${esc(c.tip)}</button>` : '';
+  copyState();
   if(sendShut) return;
   const r = s.result, box = $('#sendBox'), addr = $('#sdAddr') && $('#sdAddr').value, typing = document.activeElement && document.activeElement.id === 'sdAddr';
   let h, on = {};
@@ -4788,17 +4819,17 @@ function winSend(s){
       <p><b style="color:var(--text)">${esc(a.who)}</b> (${a.model ? esc(a.model) + ', ' : ''}${esc(a.ip)}) wil ${sendCount(a.count)} sturen, ${fmtBytes(a.total)}.</p>
       <div class="list" style="max-height:170px">${a.names.map(n => `<div>${esc(n)}</div>`).join('')}${a.count > a.names.length ? `<div style="color:var(--dim)">en nog ${num(a.count - a.names.length)}</div>` : ''}</div>
       ${s.pick ? `<label>Bewaren in</label>
-      <div class="ob-chips"><button id="sdDown" class="${s.useCustom ? '' : 'on'}">Downloads</button>${s.custom ? `<button id="sdCustom" class="${s.useCustom ? 'on' : ''}" title="${esc(s.custom)}">${esc(folderName(s.custom))}</button>` : ''}<button id="sdPick">Andere map…</button></div>` : ''}
+      <div class="ob-chips"><button id="sdDown" class="${s.useCustom ? '' : 'on'}">Downloads</button>${s.useCustom ? `<button class="on" title="${esc(s.custom)}">${esc(folderName(s.custom))}</button>` : ''}<button id="sdPick">Zelf kiezen…</button></div>` : ''}
       ${a.note ? `<div class="warnbox" style="margin-top:10px">${esc(a.note)}</div>` : ''}
       <p style="color:var(--dim);font-size:12px;overflow-wrap:anywhere;margin-top:8px">De bestanden komen in ${esc(s.useCustom ? s.custom : s.dest)}, er wordt niets overschreven. Ken je dit toestel niet, weiger dan.</p>
       <div class="actions"><button class="btn" id="sdNo">Weigeren</button><button class="btn primary" id="sdYes">Aannemen</button></div>`;
-    on = {sdDown: () => appPost({cmd: 'recvPlace', custom: false}), sdCustom: () => appPost({cmd: 'recvPlace', custom: true}), sdPick: () => appPost({cmd: 'recvPick'}), sdNo: () => appPost({cmd: 'recvAnswer', id: a.id, yes: false}), sdYes: () => appPost({cmd: 'recvAnswer', id: a.id, yes: true})};
+    on = {sdDown: () => appPost({cmd: 'recvPlace', custom: false}), sdPick: () => appPost({cmd: 'recvPick'}), sdNo: () => appPost({cmd: 'recvAnswer', id: a.id, yes: false}), sdYes: () => appPost({cmd: 'recvAnswer', id: a.id, yes: true})};
   } else if(s.job || s.incoming){
     const j = s.job || s.incoming, out = !!s.job;
     h = `<h2>${out ? 'Sturen naar' : 'Ontvangen van'} ${esc(j.who)}</h2>
       ${out && j.waiting ? `<p>Wachten tot ${esc(j.who)} de bestanden aanneemt…</p>` : `${sendBar(j.done, j.total)}<p>${fmtBytes(j.done)} van ${fmtBytes(j.total)}${out ? '' : ` · ${num(j.count)} van ${num(j.of)} klaar`}</p>
       <p style="color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.name || '') || '&nbsp;'}</p>`}
-      <div class="actions"><button class="btn" id="sdStop">Stoppen</button><button class="btn primary" id="sdHide">Op de achtergrond</button></div>`;
+      <div class="actions"><button class="btn" id="sdStop">Stoppen</button><button class="btn primary" id="sdHide">Minimaliseren</button></div>`;
     on = {sdStop: () => appPost({cmd: out ? 'sendStop' : 'recvStop'}), sdHide: sendClose};
   } else if(r && r.received != null){
     h = `<h2>${r.missing ? 'Niet alles is aangekomen' : 'Ontvangen'}</h2><div class="${r.missing ? 'warnbox' : 'okbox'}">${sendCount(r.received)} van ${esc(r.who)}, gecontroleerd${r.missing ? `<br>${num(r.missing)} niet aangekomen` : ''}</div>
@@ -4806,7 +4837,7 @@ function winSend(s){
       <div class="actions"><button class="btn" id="sdHide">Sluiten</button><button class="btn primary" id="sdFolder">Map tonen</button></div>`;
     on = {sdHide: sendClose, sdFolder: () => { appPost({cmd: 'recvFolder'}); sendClose(); }};
   } else if(!s.open){
-    if(!r) return sendClose();
+    if(!r){ sendShut = true; $('#sendBg').classList.remove('show'); sendDrawn = ''; return; }
     h = sendResult(r) + '<div class="actions"><button class="btn primary" id="sdHide">Sluiten</button></div>';
     on = {sdHide: sendClose};
   } else {
@@ -4976,9 +5007,9 @@ $('#ftSteun').onclick = e => {
   e.preventDefault();
   modal(`<h2>Steun Free Space</h2>
     <p>Free Space is gratis en blijft gratis, want niet elk handig programma moet een abonnement zijn. Gebruik je het veel? Met een gift help je mee aan nieuwe functies en updates.</p>
-    <p style="color:var(--dim);font-size:12px">Eén keer of elke maand, je kiest zelf het bedrag. Doneren gaat via GitHub, je hebt er een gratis account voor nodig.</p>
+    <p style="color:var(--dim);font-size:12px">Eén keer of elke maand, je kiest zelf het bedrag. Doneren gaat via Buy Me a Coffee, je hebt er geen account voor nodig.</p>
     <div class="actions"><button class="btn" onclick="closeModal()">Sluiten</button>
-      <a class="btn primary" href="https://github.com/sponsors/fred-raket?frequency=one-time" target="_blank" rel="noopener" style="text-decoration:none" onclick="closeModal()">Doneren</a></div>`);
+      <a class="btn primary" href="https://buymeacoffee.com/fredraket" target="_blank" rel="noopener" style="text-decoration:none" onclick="closeModal()">Doneren</a></div>`);
 };
 // logo linksboven: terug naar de startpagina
 function goHome(){ closeModal(); $('#q').value = ''; welcome(); }

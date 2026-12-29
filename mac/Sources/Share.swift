@@ -6,13 +6,13 @@ import AppKit
 
 /// "Stuur naar…": bestanden naar en van andere toestellen op het netwerk (Free Space of LocalSend).
 /// Het werk gebeurt in sharing.py en send.py, in een eigen proces dat pas start als het nodig is. We praten met één JSON
-/// per regel. Stopt de app, dan sluit stdin en stopt dat proces ook. De pagina krijgt nooit een pad en kiest er ook geen.
+/// per regel. Stopt de app, dan sluit stdin en stopt dat proces ook. De pagina kiest nooit zelf een pad.
 final class Share {
     static let shared = Share()
     private var process: Process?
     private var input: FileHandle?
     private var last: String?                   // laatste stand, voor een pagina die pas laadt
-    private var dest: String?
+    private var dest: String?                   // waar de laatste ontvangst staat
     private var awake: NSObjectProtocol?        // de Mac niet laten slapen zolang er iets loopt
     private var window: MainWindowController? { (NSApp.delegate as? AppDelegate)?.main }
 
@@ -44,6 +44,8 @@ final class Share {
         asked = true
         switch cmd {
         case "sendPick": pick(folder: m["folder"] as? Bool == true)
+        case "recvPick": pickPlace()
+        case "recvPlace": tell(["cmd": cmd, "custom": m["custom"] as? Bool == true])      // nooit een pad van de pagina
         case "recvFolder": if let d = dest { NSWorkspace.shared.open(URL(fileURLWithPath: d, isDirectory: true)) }
         case "recvSet":
             guard let mode = m["mode"] as? String, ["open", "always", "never"].contains(mode) else { return }
@@ -96,6 +98,23 @@ final class Share {
         }
     }
 
+    /// "Zelf kiezen…" bij de vraag om iets aan te nemen.
+    private func pickPlace() {
+        guard let w = window?.window else { return }
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.canCreateDirectories = true
+        p.prompt = "Hier bewaren"
+        p.message = "Kies de map waar de bestanden komen"
+        if let last = Prefs.receiveFolder, Offload.reachableWithoutWaiting(last) { p.directoryURL = URL(fileURLWithPath: last) }
+        p.beginSheetModal(for: w) { r in
+            guard r == .OK, let u = p.url else { return }
+            Prefs.receiveFolder = u.path
+            self.tell(["cmd": "recvPlace", "custom": true, "path": u.path])
+        }
+    }
+
     // MARK: het proces
 
     private func tell(_ m: [String: Any]) {
@@ -134,7 +153,8 @@ final class Share {
         input = i.fileHandleForWriting
         // eigen sleutel van dit toestel: blijft op deze Mac
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Schijfcatalogus/toestel")
-        let first: [String: Any] = ["folder": folder.path, "name": Prefs.macShownName, "mode": Prefs.receive, "window": open]
+        let first: [String: Any] = ["folder": folder.path, "name": Prefs.macShownName, "mode": Prefs.receive, "window": open,
+                                    "pick": true, "custom": Prefs.receiveFolder ?? ""]
         if let d = try? JSONSerialization.data(withJSONObject: first) { try? input?.write(contentsOf: d + Data([10])) }
         return true
     }
@@ -156,7 +176,7 @@ final class Share {
     private func heard(_ line: String) {
         guard let m = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { return }
         if let s = m["state"] as? [String: Any] {
-            dest = s["dest"] as? String
+            if let d = (s["result"] as? [String: Any])?["dest"] as? String { dest = d }
             keepAwake(s["job"] is [String: Any] || s["incoming"] is [String: Any])
             show(s)
         } else if m["front"] != nil {

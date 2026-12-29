@@ -22,8 +22,9 @@ final class Offload {
         if name == Prefs.macShownName { return FileManager.default.homeDirectoryForCurrentUser }
         // "/": absolute paden (map vergelijken met een map die niet in de catalogus staat)
         if name == "/" { return URL(fileURLWithPath: "/", isDirectory: true) }
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeNameKey], options: []) ?? []
+        let urls = Volumes.local(hidden: true)
         return urls.first { Jobs.volumeName($0) == name } ?? urls.first { $0.lastPathComponent == name }
+            ?? Volumes.network().first { $0.lastPathComponent == name }
     }
 
     // MARK: berichten van de pagina
@@ -320,7 +321,7 @@ final class Offload {
     static func reachableWithoutWaiting(_ path: String) -> Bool {
         let parts = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
         guard parts.count >= 3, parts[1] == "Volumes" else { return path.hasPrefix(NSHomeDirectory()) }
-        let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
+        let mounted = Volumes.local()
         guard let vol = mounted.first(where: { $0.standardizedFileURL.pathComponents.count >= 3 && $0.standardizedFileURL.pathComponents[2] == parts[2] }) else { return false }
         return (try? vol.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
     }

@@ -213,7 +213,7 @@ enum Staging {
         queue.async {
             guard Wrangle.tool != nil else { return }
             let fm = FileManager.default
-            let vols = fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
+            let vols = Volumes.local()
             let roots = [fm.homeDirectoryForCurrentUser] + vols.filter { $0.path.hasPrefix("/Volumes/") }
             for root in roots {
                 let box = root.appendingPathComponent(folder, isDirectory: true)

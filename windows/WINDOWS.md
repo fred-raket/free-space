@@ -50,13 +50,15 @@ GEBOUWD 28 december 2026 op de Mac, nog niet getest met de Windows-laptop:
 - De Mac-app: `mac/Sources/Share.swift` start `sharing.py` als eigen proces (`main()`, één JSON per regel).
 - `send.py`: een afgewerkte verbinding bleef open staan (`_Handler.finish`). Hersteld, ook voor Windows; zelftest op de Mac `ALLES OK`.
 - Ontvangen heeft nu drie standen (`MODES`): zolang het venster open is (standaard, beslist door Fred), altijd, nooit. Op Windows getest met een tweede toestel op dezelfde pc: open, dicht, klein in de taakbalk, altijd, nooit, sluiten tijdens een vraag, herstart, starten met `--achtergrond`. `App.seen` kijkt naar het venster zelf (sluiten en meteen openen loopt in twee draden). Windows vraagt nu dus al bij de eerste start om toegang tot het netwerk.
-- Nog te doen: beide richtingen met de laptop, en LocalSend op een telefoon.
+- Getest door Fred op 29 december 2026, Mac en laptop op dezelfde wifi: beide richtingen gelukt, naar Windows met een MP4 van 11 GB. Nog te doen: LocalSend op een telefoon.
 - Hersteld op Windows: het groene bolletje bij een aangesloten schijf (`diskOn(d)` in `diskCard`). Freds T7 en T9 (exFAT) zijn op 28 december 2026 op de laptop ingelezen en gekoppeld, zonder dubbele schijven.
 - GEBOUWD op Windows, 28 december 2026: map kiezen bij ontvangst (`Sharing.choose`, `custom`, `pick`; `recvPlace` en `recvPick`, `recvFolder` in `app.json`) en uitwerpen (`windows/eject.py`, `App.eject`, `winEjected`). Uitwerpen is alleen met een nagemaakte schijf getest; Freds T7 en T9 worden wel als USB-schijf herkend. `App.dialog` zet de werkmap terug, anders houdt een keuzevenster de schijf vast.
 
-**Nog te doen op de Mac:**
-- Map kiezen bij ontvangst: `Share.swift` geeft bij de start `pick: true` en `custom` (laatste eigen map, bewaard door de app) mee, opent bij `recvPick` een `NSOpenPanel` als blad en stuurt dan `{"cmd": "recvPlace", "custom": true, "path": ...}`. `recvPlace` van de pagina doorgeven zonder `path`. `recvFolder` opent `result.dest`. Zolang `pick` niet meegegeven wordt, verandert er niets.
-- Rechtermuisknop: `contextmenu` in `index.html` wacht op `clickItem` voor het menu komt. Op Windows kon het menu daardoor bij het vorige bestand horen (trage catalogus, meteen iets anders aanklikken). Nakijken en herstellen op de Mac.
+GEBOUWD op de Mac, 28 december 2026 (getest in een proefapp met het echte venster, nog niet door Fred):
+- Het venster toont alleen Downloads en "Zelf kiezen…"; de naam van de vorige map komt er pas na het kiezen (beslist door Fred, ook voor Windows).
+- Map kiezen bij ontvangst: `Share.pickPlace` (`NSOpenPanel` als blad), `Prefs.receiveFolder`. Een pad van de pagina wordt nooit doorgegeven.
+- Minimaliseren tijdens sturen of ontvangen: rondje bij de schijf (`sendCopy`, `vol` in de stand: "E:" via `letter` uit `winMounted`) en onderaan (`#ftSend`), klik = venster terug. Gevraagd door Fred, op Windows zag hij niets, en `Sharing.go` geeft nu ook een melding als sturen klaar of mislukt is. Op Windows nog niet gedraaid.
+- Rechtermuisknop: het menu op de Mac wacht niet meer op `clickItem` en toont de naam. `S.inspTurn`: een traag antwoord van een vorige klik verandert de selectie niet meer (geldt ook voor Windows, daar nog nakijken). `ctxPick` zet bij het kiezen in het Mac-menu de selectie terug van toen het openging.
 
 Voor Claude Code op Freds Mac, op de tak `windows`. Eerst nakijken dat er niets stuk is:
 

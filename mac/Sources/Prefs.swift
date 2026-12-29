@@ -91,6 +91,12 @@ enum Prefs {
         set { d.set(newValue, forKey: "receiveMode") }
     }
 
+    /// De laatst gekozen eigen map om in te ontvangen (naast Downloads).
+    static var receiveFolder: String? {
+        get { d.string(forKey: "receiveFolder") }
+        set { d.set(newValue, forKey: "receiveFolder") }
+    }
+
     static var lastMacIndex: Date? {
         get { d.object(forKey: "lastMacIndex") as? Date }
         set { d.set(newValue, forKey: "lastMacIndex") }

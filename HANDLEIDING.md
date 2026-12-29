@@ -128,7 +128,7 @@ Steek een kaart in en Free Space toont ze meteen, in kolommen per map en met een
 **Stuur naar…** (Mac-app en Windows)
 - Met de knop bovenaan, of met de rechtermuisknop op een bestand, map of selectie van een aangesloten schijf. Zo stuur je rechtstreeks naar een ander toestel op hetzelfde netwerk: een Mac, pc of telefoon.
 - Op het andere toestel moet Free Space of de gratis app LocalSend open staan.
-- Zolang je venster van Free Space open is, zien toestellen op hetzelfde netwerk de naam van je computer. In het venster kan je ook kiezen voor altijd (ook met het venster dicht) of nooit; dat laatste is het best op een openbare wifi. Free Space vraagt altijd eerst of je iets aanneemt. De bestanden komen in Downloads.
+- Zolang je venster van Free Space open is, zien toestellen op hetzelfde netwerk de naam van je computer. In het venster kan je ook kiezen voor altijd (ook met het venster dicht) of nooit; dat laatste is het best op een openbare wifi. Free Space vraagt altijd eerst of je iets aanneemt. Bij die vraag kies je ook waar het komt: Downloads of zelf een map kiezen. Het keuzevenster opent in de map van de vorige keer.
 
 **Twee mappen vergelijken** (tabblad Dubbel)
 - Klik op **Twee mappen vergelijken**, op **Vergelijk** bij een project, of op **Vergelijk met een andere map…** rechts bij een map. Kies de mappen in de Finder, of zoek op naam (ook voor schijven in de kast). Een map die je in de Finder kiest, wordt rechtstreeks van de schijf gelezen: ze hoeft niet in de catalogus te staan, bv. een map op je bureaublad of op een schijf die je nooit ingelezen hebt.

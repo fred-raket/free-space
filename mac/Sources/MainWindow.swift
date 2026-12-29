@@ -658,8 +658,10 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             it.representedObject = obj
             menu.addItem(it)
         }
-        if n > 1 {
-            let h = NSMenuItem(title: "\(n) items", action: nil, keyEquivalent: "")
+        // bovenaan waar het menu bij hoort
+        let first = ((msg["items"] as? [[String: Any]])?.first?["path"] as? String ?? "").split(separator: "/").last.map(String.init)
+        if let title = n > 1 ? "\(n) items" : first {
+            let h = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             h.isEnabled = false
             menu.addItem(h)
         }
@@ -743,7 +745,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     }
 
     @objc private func ctxJS(_ sender: NSMenuItem) {
-        if let js = sender.representedObject as? String { web.evaluateJavaScript(js, completionHandler: nil) }
+        if let js = sender.representedObject as? String { web.evaluateJavaScript("if(window.ctxPick) ctxPick(); " + js, completionHandler: nil) }
     }
 
     // MARK: WebKit

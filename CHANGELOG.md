@@ -19,12 +19,27 @@
 - **Uitwerpen op Windows.** De knop bij een aangesloten schijf, zoals op de Mac. Lopende miniaturen op die schijf stoppen eerst. Staat er nog iets open op de schijf, dan weigert Windows en blijft ze aangesloten.
   - **Waarom:** gevraagd door Fred, op Windows moest dat via het icoon bij de klok.
 
+- **Steun Free Space via Buy Me a Coffee.** De knop Doneren gaat niet meer naar GitHub Sponsors.
+  - **Waarom:** gevraagd door Fred, bij GitHub moest je eerst een account hebben.
+
+- **Geselecteerde rij beter leesbaar.** Grootte, datum en icoon zijn nu licht op de gekleurde rij. Bij een lichte achtergrond is de naam nu donker in plaats van wit.
+  - **Waarom:** gevraagd door Fred, ze bleven donkergrijs.
+
+- **Duidelijker bij het doorgeven aan Home Assistant.** Na 100% staat er nu dat alles verstuurd is en dat Home Assistant het nog verwerkt.
+  - **Waarom:** de melding bleef op 100% staan en leek vast te zitten.
+
+- **Hersteld: wit venster bij het starten.** De app wacht niet meer op netwerkmappen, zoals de share van Home Assistant.
+  - **Waarom:** antwoordde die server niet, dan bleef het venster wit, gemeten tot 40 seconden.
+
+- **Hersteld: rechtermuisknop bij een trage catalogus** (Mac en Windows). Het menu komt meteen en toont bovenaan de naam van het bestand of de map.
+  - **Waarom:** het menu wachtte op de catalogus. Klikte je intussen iets anders aan, dan kon het nog bij het vorige bestand horen, ook bij kopiëren naar een project.
+
 - **Stuur naar… op Windows en in de Mac-app.** Bestanden en mappen rechtstreeks naar een ander toestel op hetzelfde netwerk sturen: een andere Free Space, of een Mac, pc of telefoon met de gratis app LocalSend. Versleuteld, niet via internet. Tussen twee Free Spaces wordt elk bestand bij de ontvanger teruggelezen en vergeleken.
   - Ook met de rechtermuisknop op een bestand, map of selectie in de catalogus, en in de zoekresultaten. De schijf moet aangesloten zijn.
-  - Op Windows kies je bij elke ontvangst waar het komt: Downloads (staat altijd klaar) of een eigen map. De laatst gekozen map blijft onthouden als tweede keuze.
-  - Het menu van de rechtermuisknop op Windows komt meteen en toont de naam. Bij een trage catalogus kon het nog bij het vorige bestand horen.
+  - Bij elke ontvangst kies je waar het komt: Downloads (staat altijd klaar) of zelf een map kiezen. Het keuzevenster opent in de map van de vorige keer.
   - Op het andere toestel volstaat het dat Free Space open staat. Sluit je het venster, dan ben je niet meer zichtbaar. Je kan ook kiezen voor altijd of nooit.
-  - Free Space vraagt bij elk verzoek of je het aanneemt. De bestanden komen in Downloads, er wordt nooit iets overschreven.
+  - Free Space vraagt bij elk verzoek of je het aanneemt. Er wordt nooit iets overschreven.
+  - Tijdens het sturen of ontvangen kan je het venster minimaliseren: een rondje toont de voortgang bij de schijf en onderaan, zoals bij gewoon kopiëren. Je krijgt een melding als het klaar is.
   - Kleine bestanden gaan met acht tegelijk, dat scheelt veel op wifi.
   - Op de Mac met de knop bovenaan, of in het menu van de rechtermuisknop.
   - Nog niet: verdergaan met een half bestand.
