@@ -53,12 +53,12 @@ Let op: bij keepLocal komt de pagina uit de app-bundel, niet van Home Assistant.
 ## Versies en release
 
 Bij een nieuwe versie samen ophogen:
-- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 27);
+- `mac/Resources/Info.plist`: `CFBundleShortVersionString` en `CFBundleVersion` (buildnummer, nu 28);
 - `free_space/config.yaml`: `version`;
 - `free_space/app/server.py`: `VERSION`;
 - `CHANGELOG.md`: nieuw blok bovenaan, met wat er veranderd is en waarom.
 
-Laatste release: v1.3.0.
+Laatste release: v1.4.0.
 Release: tag `vX.Y.Z` op GitHub, publiceren, workflow hangt de downloads eraan. Lukt de macOS-runner niet, dan de dmg lokaal bouwen:
 ```
 BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
@@ -140,6 +140,7 @@ BUNDLE_PYTHON=1 bash mac/build.sh && bash mac/dmg.sh
 - GEBOUWD 29 december 2026 (niet getest door Fred): "Stuur met Free Space…" in Finder (`NSServices` in `Info.plist`, `sendFromFinder` in `AppDelegate.swift`, `Share.send(files:)`). Een echte deelknop vraagt een uitbreiding en wellicht een Apple-handtekening: niet gebouwd. Windows (Delen en Kopiëren naar): zie `windows/WINDOWS.md`.
 - GEBOUWD 29 december 2026 (niet getest door Fred): sturen en ontvangen verkleinen vanzelf naar `#sendpill` zodra het loopt (`sendMoving` in `winSend`); klaar = kort in die melding, een vraag of een fout haalt het venster terug (`sendFine`).
 - GEBOUWD 29 december 2026 (niet getest door Fred): voorstel om iets in een project te zetten bij ontvangst (`project_of`, `folder_in`, `_suggest` in `sharing.py`; `Share.findProjects`; veld `freeSpaceProject` in `prepare-upload`, alleen naar een andere Free Space). Fred: alleen als het echt duidelijk is, anders niets vragen. Dus precies één project met die naam en één map die past, nooit een extra vraag, Downloads blijft vooraf gekozen. De tekst van de verzender wordt nooit een pad: `folder_in` kiest uit mappen die er staan.
+- GEBOUWD 29 december 2026 (niet getest door Fred): klik op een project opent de map (`projectOpen` in de pagina: volledigste kopie eerst, bij gelijke grootte een aangesloten schijf). Bewaren en tags daarom ook in het paneel van Mappen.
 - GEBOUWD 29 december 2026: schijven opzoeken altijd via `Volumes.swift` (`getfsstat`, zonder de schijf aan te raken). Nooit `mountedVolumeURLs` of `fileExists` op een netwerkmap: antwoordt de server niet, dan hangt de hoofdthread (wit venster, 40 s door de share `addons`).
 - Daarna: test met Freds Windows-laptop. Nog niet: verdergaan met een half bestand, lege mappen.
 

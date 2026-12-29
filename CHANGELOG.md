@@ -1,6 +1,6 @@
 # Wat er veranderd is
 
-## Volgende versie
+## 1.4.0
 
 - **Free Space is op Windows nu een echt programma.** Een eigen venster en een icoon bij de klok, zonder zwart venster en zonder browser. Sluiten is verbergen, helemaal stoppen doe je met een rechtse klik op het icoon.
   - De catalogus is standaard alleen op die pc bereikbaar. Collega's laten meekijken zet je aan bij het icoon: "Bereikbaar voor andere toestellen".
@@ -27,6 +27,9 @@
 
 - **Steun Free Space via Buy Me a Coffee.** De knop Doneren gaat niet meer naar GitHub Sponsors.
   - **Waarom:** gevraagd door Fred, bij GitHub moest je eerst een account hebben.
+
+- **Klik op een project en het opent.** In het tabblad Projecten zie je meteen de mappen, op de schijf waar het project het volledigst staat. De andere schijven staan rechts, met Openen. Bewaren en tags staan nu ook rechts als je in Mappen een project kiest.
+  - **Waarom:** gevraagd door Fred, een klik toonde alleen de gegevens.
 
 - **Geselecteerde rij beter leesbaar.** Grootte, datum en icoon zijn nu licht op de gekleurde rij. Bij een lichte achtergrond is de naam nu donker in plaats van wit.
   - **Waarom:** gevraagd door Fred, ze bleven donkergrijs.

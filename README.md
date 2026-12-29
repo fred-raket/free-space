@@ -13,6 +13,8 @@ Free Space is een gratis catalogus van al je schijven, SD-kaarten en projecten. 
 - **Alles terugvinden.** Elke schijf, kaart en map in één catalogus, met kolommen om te bladeren zoals in de Finder.
 - **Zoeken zoals je het onthoudt.** Op naam, op datum ("vestrock augustus", "vorige week"), op plaats ("hulst") en op toestel ("drone", "mavic 3", "iphone"), ook samen: "drone hulst". Verklein de resultaten met jaar, foto of video, toestel, plaats of schijf. Plaats en toestel leest de Mac-app uit de bestanden zelf, zonder internet.
 - **SD- en CF-kaarten veilig binnenhalen, met [Wrangle](https://github.com/joennespreuwers/wrangle).** Steek een kaart in, kies "Nieuw project" of "Hele kaart", en elke kopie wordt teruggelezen en gecontroleerd. Met één keuze gaat er meteen een backup naar een tweede schijf. Je ziet per bestand of het al ergens anders staat.
+- **Stuur naar…** Bestanden rechtstreeks van Mac naar Windows en terug, op hetzelfde netwerk, versleuteld en zonder cloud. Volgens de open standaard van [LocalSend](https://github.com/localsend/localsend), dus ook naar een toestel met die gratis app. Tussen twee Free Spaces wordt elk bestand teruggelezen en vergeleken.
+- **Bekijk op kaart** (Mac-app): al je beelden met een plaats, op Apple Kaarten.
 - **Slepen, kopiëren en plakken** tussen schijven en mappen, altijd gecontroleerd. Met Cmd verplaats je.
 - **Twee mappen vergelijken** en wat ontbreekt overzetten, ook als een van de schijven in de kast ligt.
 - **Melding op je telefoon** via Home Assistant als het kopiëren klaar is.
@@ -155,6 +157,8 @@ Free Space is a free catalogue of all your drives, SD cards and projects. Search
 - **Find everything.** Every drive, card and folder in one catalogue, with Finder-style columns.
 - **Search the way you remember.** By name, by date, by place ("hulst") and by device ("drone", "mavic 3", "iphone"), or combined: "drone hulst". Narrow the results by year, photo or video, device, place or drive. The Mac app reads place and device from the files themselves, without internet. Dates are understood in Dutch for now.
 - **Safe card offload, powered by [Wrangle](https://github.com/joennespreuwers/wrangle).** Insert a card, choose "New project" or the whole card, and every copy is read back and verified. One choice adds a backup to a second drive. You see per file whether it already exists elsewhere.
+- **Send to…** Files straight from Mac to Windows and back, on the same network, encrypted and without the cloud. It follows the open standard of [LocalSend](https://github.com/localsend/localsend), so it also works with devices running that free app. Between two copies of Free Space every file is read back and compared.
+- **View on a map** (Mac app): all your footage with a location, on Apple Maps.
 - **Drag, copy and paste** between drives and folders, always verified. Hold Cmd to move.
 - **Compare two folders** and copy what is missing, even when one of the drives is on the shelf.
 - **Notification on your phone** via Home Assistant when copying is done.
