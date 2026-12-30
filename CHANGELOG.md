@@ -1,5 +1,13 @@
 # Wat er veranderd is
 
+## Volgende versie
+
+- **De vraag over je netwerk komt pas als je ze nodig hebt** (Mac): de eerste keer dat je Stuur naar opent, met uitleg erbij, of als je een catalogus van een team opent. Niet meer bij de installatie. Vanaf dan kan je ook ontvangen.
+  - Blokkeert macOS het netwerk na een update, dan zie je dat in Stuur naar. De balk bovenaan komt alleen nog bij wie al meer dan één keer iets stuurde of ontving, of een catalogus op het netwerk heeft, en hoogstens één keer per week.
+  - **Waarom:** gevraagd door Fred. Wie nooit iets stuurt, hoeft daar niets over te zien.
+- **Een toestel staat maar één keer bij "Laatst gezien"** in Stuur naar.
+  - **Waarom:** gemeld door Fred. Een toestel waarop Free Space opnieuw geïnstalleerd was, telde telkens als een nieuw toestel.
+
 ## 1.4.1
 
 - **Klik op een project opent eerst wat je nu bij de hand hebt.** Eerst je eigen computer, dan een aangesloten schijf, dan een SSD en pas daarna een HDD. De andere plaatsen staan rechts, met Openen.

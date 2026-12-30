@@ -266,8 +266,10 @@ class Sharing:
         if time.time() - self.opened_at < 5:
             return []
         ids, names = {p["id"] for p in here}, {(p["alias"], p["model"]) for p in here}
-        gone = [v for k, v in self.known.items() if k not in ids and (v["alias"], v["model"]) not in names]
-        return sorted(gone, key=lambda v: -v["at"])[:5]
+        gone = {}                                       # opnieuw geïnstalleerd = een nieuwe sleutel: elke naam maar één keer, de laatste
+        for v in sorted((v for k, v in self.known.items() if k not in ids and (v["alias"], v["model"]) not in names), key=lambda v: -v["at"]):
+            gone.setdefault((v["alias"], v["model"]), v)
+        return list(gone.values())[:5]
 
     def _watch(self, node):
         s, i = node._session, self.incoming

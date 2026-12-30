@@ -92,6 +92,22 @@ enum Prefs {
         set { d.set(newValue, forKey: "netWarned") }
     }
 
+    /// Mag Free Space macOS om het netwerk vragen? Pas vanaf de eerste keer dat je "Stuur naar…" opent.
+    static var netAsked: Bool {
+        get { d.bool(forKey: "netAsked") }
+        set { d.set(newValue, forKey: "netAsked") }
+    }
+    /// Heeft macOS het netwerk ooit toegelaten? Zo niet, dan is dit de eerste vraag en geen blokkering na een update.
+    static var netWorked: Bool {
+        get { d.bool(forKey: "netWorked") }
+        set { d.set(newValue, forKey: "netWorked") }
+    }
+    /// Hoe vaak er iets gestuurd of ontvangen is.
+    static var sendCount: Int {
+        get { d.integer(forKey: "sendCount") }
+        set { d.set(newValue, forKey: "sendCount") }
+    }
+
     static var receive: String {
         get { d.string(forKey: "receiveMode") ?? "always" }
         set { d.set(newValue, forKey: "receiveMode") }

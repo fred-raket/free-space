@@ -17,9 +17,23 @@ final class NetAccess {
 
     static var needed: Bool { ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0)) }
 
-    /// Nakijken na het welkomstscherm: eerder zou macOS zijn vraag tonen zonder uitleg erbij.
+    /// Hoort er een catalogus op het netwerk te staan? Dan heeft Free Space het netwerk sowieso nodig.
+    private static var netCatalog: Bool { CatalogStore.shared.catalogs.contains { !$0.isLocalOnly } }
+
+    /// Mag de vraag van macOS komen? Wie alleen op zijn eigen Mac werkt en nooit iets stuurt, krijgt ze niet.
+    static var wanted: Bool { Prefs.welcomed && (!needed || Prefs.netAsked || netCatalog) }
+
+    /// Wie een vorige versie had, kreeg de vraag al: dan blijft ontvangen gewoon werken.
+    static func markExisting() {
+        guard Prefs.welcomed, UserDefaults.standard.object(forKey: "netAsked") == nil else { return }
+        let key = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Schijfcatalogus/toestel/toestel.pem")
+        Prefs.netAsked = FileManager.default.fileExists(atPath: key.path)
+        Prefs.netWorked = Prefs.netAsked
+    }
+
+    /// Nakijken, maar alleen als het netwerk nodig is: dit doet macOS ook de vraag stellen.
     func refresh() {
-        guard Prefs.welcomed else { return }
+        guard Self.wanted else { return }
         quickUntil = Date().addingTimeInterval(120)
         check()
     }
@@ -56,7 +70,7 @@ final class NetAccess {
         state = s
         if s != was {
             if s == "denied" { appLog("Netwerk: macOS laat Free Space niet toe op het lokale netwerk (of vroeg het nog niet)") }
-            if s == "ok" { Prefs.netWarned = 0 }
+            if s == "ok" { Prefs.netWarned = 0; Prefs.netWorked = true }
             if s == "ok" && was == "denied" { appLog("Netwerk: weer toegelaten door macOS"); main?.netBack() }
             push()
         }
@@ -73,14 +87,15 @@ final class NetAccess {
 
     private var main: MainWindowController? { (NSApp.delegate as? AppDelegate)?.main }
 
-    /// De balk mag niet vervelen: hoogstens één keer per week. Staat er geen catalogus op het netwerk, dan maar één keer;
-    /// wie iets wil sturen, ziet het in dat venster.
+    /// De balk mag niet vervelen: hoogstens één keer per week, en alleen voor wie het netwerk echt gebruikt (een catalogus
+    /// op het netwerk, of meer dan één keer iets gestuurd of ontvangen). De anderen zien het in het venster "Stuur naar…".
     private var mayWarn: Bool {
-        let last = Prefs.netWarned
-        if CatalogStore.shared.catalogs.contains(where: { !$0.isLocalOnly }) { return Date().timeIntervalSince1970 - last > 7 * 86400 }
-        return last == 0 && Prefs.receive != "never"
+        guard Self.netCatalog || (Prefs.sendCount > 1 && Prefs.netWorked) else { return false }
+        return Date().timeIntervalSince1970 - Prefs.netWarned > 7 * 86400
     }
-    var pageJS: String { "window.__scNet = {state: '\(state)', warn: \(state == "denied" && Prefs.welcomed && mayWarn)}; if(window.netState) netState();" }
+    var pageJS: String {
+        "window.__scNet = {state: '\(state)', warn: \(state == "denied" && Prefs.welcomed && mayWarn), first: \(!Prefs.netWorked), home: \(Self.netCatalog)}; if(window.netState) netState();"
+    }
     func push() { main?.runJS(pageJS); main?.updateStatus() }
 
     func openSettings() {

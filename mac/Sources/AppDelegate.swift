@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             a.informativeText = "Om je catalogus ook zonder verbinding te openen heeft de app Python nodig. Installeer de Command Line Tools: open Terminal en typ  xcode-select --install"
             a.runModal()
         }
+        NetAccess.markExisting()
         main.connect()
         Share.shared.windowChanged()
         NetAccess.shared.refresh()

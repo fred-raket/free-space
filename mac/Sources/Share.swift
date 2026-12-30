@@ -25,8 +25,8 @@ final class Share: NSObject {
 
     /// Venster open of dicht, van belang bij "Als Free Space open is". Klein in het Dock of verborgen is nog altijd open.
     func windowChanged() {
-        // tijdens het welkomstscherm nog niet: macOS zou zijn vraag over het netwerk tonen zonder uitleg
-        guard Prefs.welcomed, let w = window?.window else { return }
+        // luisteren doet macOS de vraag over het netwerk stellen: niet voor wie nog nooit iets wilde sturen
+        guard NetAccess.wanted, let w = window?.window else { return }
         let now = w.isVisible || w.isMiniaturized || (NSApp.isHidden && open)
         let changed = now != open
         open = now
@@ -47,6 +47,14 @@ final class Share: NSObject {
     private var loaded = false                  // staat er een pagina in het venster?
     private var showWhenLoaded = false          // bestanden uit Finder kwamen binnen voor de pagina er was
 
+    /// De gebruiker wil iets sturen: vanaf nu mag macOS zijn vraag stellen. De uitleg staat in het venster "Stuur naar…".
+    private func using() {
+        asked = true
+        Prefs.netAsked = true
+        open = window?.window.map { $0.isVisible || $0.isMiniaturized } ?? open
+        NetAccess.shared.refresh()
+    }
+
     /// Berichten van de pagina: send… en recv….
     func handle(_ cmd: String, _ m: [String: Any]) {
         asked = true
@@ -59,7 +67,7 @@ final class Share: NSObject {
             guard let mode = m["mode"] as? String, ["open", "always", "never"].contains(mode) else { return }
             Prefs.receive = mode
             tell(m)
-        case "sendOpen": tell(["cmd": cmd, "name": Prefs.macShownName])
+        case "sendOpen": using(); tell(["cmd": cmd, "name": Prefs.macShownName])
         case "sendClose", "sendClear", "sendFind", "sendGo", "sendStop", "recvAnswer", "recvStop":
             if process != nil { tell(m) }       // zonder proces valt er niets te stoppen of te sluiten
         default: break
@@ -68,14 +76,14 @@ final class Share: NSObject {
 
     /// Rechtermuisknop in Finder: de gebruiker koos deze bestanden zelf.
     func send(files: [String]) {
-        asked = true
+        using()
         if loaded { window?.runJS("if(window.sendShow) sendShow();") } else { showWhenLoaded = true }
         tell(["cmd": "sendItems", "name": Prefs.macShownName, "paths": files, "wanted": files.count, "there": true])
     }
 
     /// Rechtermuisknop in de catalogus: bestanden en mappen van een aangesloten schijf of van deze Mac.
     func send(disk: String, paths: [String]) {
-        asked = true
+        using()
         DispatchQueue.global(qos: .userInitiated).async {
             let root = disk == "/" ? nil : Offload.mount(disk)
             let found = root.map { r in paths.compactMap { Self.inside(r, $0) } } ?? []
@@ -192,7 +200,10 @@ final class Share: NSObject {
         guard let m = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { return }
         if let s = m["state"] as? [String: Any] {
             if let d = (s["result"] as? [String: Any])?["dest"] as? String { dest = d }
-            keepAwake(s["job"] is [String: Any] || s["incoming"] is [String: Any])
+            let now = s["job"] is [String: Any] || s["incoming"] is [String: Any]
+            if busy, !now, let r = s["result"] as? [String: Any], (r["sent"] as? Int ?? 0) > 0 || (r["received"] as? Int ?? 0) > 0 { Prefs.sendCount += 1 }
+            busy = now
+            keepAwake(now)
             askChanged(s["ask"] as? [String: Any])
             show(s)
         } else if let q = m["projects"] as? [String: Any], let id = q["id"] as? String {
@@ -254,6 +265,7 @@ final class Share: NSObject {
             (NSApp.delegate as? AppDelegate)?.showWindow()
         }
     }
+    private var busy = false                    // er loopt iets: klaar telt als één keer gebruikt
     private var answered: String?               // aangenomen met de knop in de melding
 
     private func show(_ s: [String: Any]) {

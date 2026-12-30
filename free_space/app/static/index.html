@@ -170,7 +170,7 @@ label.bkon input{accent-color:var(--accent);margin:0}
 #netbar{position:fixed;left:50%;top:64px;transform:translateX(-50%);display:none;align-items:center;gap:10px;z-index:59;width:min(680px,92vw);box-sizing:border-box;padding:12px 14px;
   background:var(--panel);border:1px solid var(--warn);border-radius:12px;box-shadow:0 10px 30px #0006;font-size:12.5px;line-height:1.45;color:var(--text)}
 #netbar.on{display:flex}
-#netbar span{flex:1}
+#netbar>span{flex:1}
 #netbar .btn{flex:none}
 #jobpill{position:fixed;left:50%;bottom:46px;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:60;max-width:min(620px,86vw);
   display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:10px;background:var(--panel2);border:1px solid var(--accent);color:var(--text);
@@ -628,7 +628,7 @@ html.lightbg .modal-bg{background:#0005}
 
   <section class="inspector"><button class="mback" id="mbackDetail" style="padding-left:0">‹ Terug</button><div id="insp"></div></section>
 
-  <div id="netbar" role="status"><span><b>macOS blokkeert je netwerk voor Free Space.</b> Home Assistant en sturen naar andere toestellen werken nu niet. Zet Free Space in de instelling uit en weer aan.</span><button class="btn" id="netOpen">Instelling openen</button><button class="btn" id="netShut">Later</button></div>
+  <div id="netbar" role="status"><span><b>macOS blokkeert je netwerk voor Free Space.</b> <span id="netWhat">Home Assistant en sturen naar andere toestellen werken nu niet.</span> Klik in het venster van macOS op <b>Sta toe</b>. Geen venster? Zet Free Space in de instelling uit en weer aan.</span><button class="btn" id="netOpen">Instelling openen</button><button class="btn" id="netShut">Later</button></div>
   <div id="jobpill" role="status"><i></i><span></span></div>
   <div id="sendpill" role="status"></div>
   <footer><span id="ftTotal"></span><span id="ftJob"></span><span id="ftCopy"></span><span id="ftSend"></span><span id="ftBack"></span><div class="spacer"></div><a href="#" id="ftSteun" style="color:inherit">Steun Free Space</a><a href="#" id="ftTeam" style="color:inherit">Instellingen</a><span id="ftVer"></span><span>Inlezen verandert niets op je schijven</span></footer>
@@ -871,6 +871,7 @@ window.netState = () => {
   const n = window.__scNet || {};
   if(n.state === 'ok') netHide();
   else if(n.warn && !netT && !document.hidden){
+    $('#netWhat').textContent = n.home === false ? 'Bestanden sturen en ontvangen werkt nu niet.' : 'Home Assistant en sturen naar andere toestellen werken nu niet.';
     $('#netbar').classList.add('on');
     netT = setTimeout(netHide, 20000);
     n.warn = false;
@@ -4173,13 +4174,13 @@ function obInit(path, extra){
     probe: null, found: null,
   }, extra || {});
 }
-// macOS vraagt per app of ze op het netwerk mag: alleen in een Mac-app die dat kan nakijken
+// macOS vraagt per app of ze op het netwerk mag. Alleen bij aansluiten bij een team; anders pas bij de eerste keer sturen.
 const obNetStep = () => obPrefs().askNet ? ['net'] : [];
 function obSteps(){
   if(OB.path === 'edit') return ['names', 'folders', 'style', 'macs'];
   if(OB.path === 'join') return ['start', ...obNetStep(), 'find', 'who', 'joinSum'];
   if(!OB.app) return ['start', 'who', 'names', 'folders', 'style', 'macs', 'done'];
-  return ['start', 'who', ...obNetStep(), 'where', 'names', 'folders', 'style', 'macs', ...(IS_WINAPP ? [] : ['personal']), 'done'];   // Windows: nog niets om hier in te stellen
+  return ['start', 'who', 'where', 'names', 'folders', 'style', 'macs', ...(IS_WINAPP ? [] : ['personal']), 'done'];   // Windows: nog niets om hier in te stellen
 }
 function obShow(path, extra){
   obInit(path || 'new', extra);
@@ -4288,6 +4289,7 @@ const OB_STEP = {
         <label class="l">Adres van Home Assistant of de server</label>
         <div class="ob-inline"><input type="text" id="obUrl" value="${esc(OB.url)}" placeholder="bv. homeassistant.local of 192.168.1.20"><button class="btn" id="obTest">Testen</button></div>
         <label class="l">Naam van het team</label><input type="text" id="obTeamName" value="${esc(OB.teamName)}" placeholder="bv. Werk">
+        ${obPrefs().askNet && (window.__scNet || {}).state !== 'ok' ? '<p class="sub" style="margin:10px 0 0">Vraagt macOS of Free Space toestellen op je netwerk mag vinden, klik dan op <b>Sta toe</b>. Test het adres daarna opnieuw.</p>' : ''}
       </div>
       <div class="ob-msg" id="obMsg"></div>` + obNav('Verder');
   },
@@ -4374,7 +4376,7 @@ const OB_STEP = {
   net(){
     const ok = (window.__scNet || {}).state === 'ok';
     return `<h2>Toegang tot je netwerk</h2>
-      <p class="sub">Free Space gebruikt je eigen netwerk om je catalogus op Home Assistant te openen, en om bestanden te sturen naar andere toestellen. macOS vraagt daar één keer toestemming voor.</p>
+      <p class="sub">Free Space gebruikt je eigen netwerk om de catalogus van je team te vinden en te openen. macOS vraagt daar één keer toestemming voor.</p>
       ${ok ? '<div class="ob-msg ok">In orde, Free Space mag op je netwerk.</div>'
         : OB.netAsked ? `<div class="ob-msg busy">Klik in het venster van macOS op <b>Sta toe</b>.</div>
           <p class="sub" style="margin:10px 0 0">Zie je geen venster? Open de instelling en zet Free Space daar aan. Staat het al aan, zet het dan uit en weer aan.</p>
@@ -4967,7 +4969,7 @@ function winSend(s){
     const shut = (window.__scNet || {}).state === 'denied';
     if(shut) netHide();                                  // staat al in dit venster
     h = `<h2>Stuur naar een ander toestel</h2>${r ? sendResult(r) : ''}
-      ${shut ? '<div class="warnbox">macOS laat Free Space niet toe op je netwerk, dus andere toestellen zijn niet te vinden. Zet Free Space in de instelling aan. Staat het al aan, zet het dan uit en weer aan.<br><button class="btn" id="sdNet" style="margin-top:8px">Instelling openen</button></div>' : ''}
+      ${shut && window.__scNet.first ? '<div class="warnbox"><b>Klik in het venster van macOS op Sta toe.</b> Free Space zoekt andere toestellen op je eigen netwerk. Zonder die toestemming werkt sturen en ontvangen niet.<br><span style="font-size:12px">Geen venster gezien? Zet Free Space aan in de instelling.</span><br><button class="btn" id="sdNet" style="margin-top:8px">Instelling openen</button></div>' : shut ? '<div class="warnbox"><b>Klik in het venster van macOS op Sta toe.</b> Na een update vraagt macOS soms opnieuw of Free Space op je netwerk mag. Tot dan zijn andere toestellen niet te vinden.<br><span style="font-size:12px">Geen venster gezien? Zet Free Space in de instelling uit en weer aan.</span><br><button class="btn" id="sdNet" style="margin-top:8px">Instelling openen</button></div>' : ''}
       <label>Wat</label>
       ${s.counting ? '<div class="list" style="color:var(--muted)">Bestanden tellen…</div>' : ''}
       ${s.items.length ? `<div class="list" style="max-height:130px">${s.items.map(x => `<div class="sendrow"><span>${esc(x.name)}<small>${x.folder ? 'Map · ' + sendCount(x.count) + ' · ' : ''}${fmtBytes(x.size)}</small></span></div>`).join('')}</div>` : ''}
